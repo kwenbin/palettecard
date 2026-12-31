@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Widget.PaletteCard.Button" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/on_ink</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+    </style>
+
+    <style name="Widget.PaletteCard.Button.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:drawableTint">@color/on_ink</item>
+        <item name="android:elevation">4dp</item>
+        <item name="android:outlineSpotShadowColor">@color/shadow_warm</item>
+        <item name="android:outlineAmbientShadowColor">@color/shadow_soft</item>
+    </style>
+
+    <style name="Widget.PaletteCard.Button.Secondary">
+        <item name="android:background">@drawable/bg_button_secondary</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:drawableTint">@color/ink</item>
+        <item name="android:elevation">2dp</item>
+        <item name="android:outlineSpotShadowColor">@color/shadow_soft</item>
+        <item name="android:outlineAmbientShadowColor">@color/shadow_soft</item>
+    </style>
+
+    <!-- 图标 + 文字整体居中的操作按钮（外层 LinearLayout + 内层图标/标签） -->
+    <style name="Widget.PaletteCard.ActionButton" parent="">
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="Widget.PaletteCard.ActionButton.Primary">
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:elevation">4dp</item>
+        <item name="android:outlineSpotShadowColor">@color/shadow_warm</item>
+        <item name="android:outlineAmbientShadowColor">@color/shadow_soft</item>
+    </style>
+
+    <style name="Widget.PaletteCard.ActionButton.Secondary">
+        <item name="android:background">@drawable/bg_button_secondary</item>
+        <item name="android:elevation">2dp</item>
+        <item name="android:outlineSpotShadowColor">@color/shadow_soft</item>
+        <item name="android:outlineAmbientShadowColor">@color/shadow_soft</item>
+    </style>
+
+    <style name="Widget.PaletteCard.ActionLabel.Primary" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">0.05</item>
+        <item name="android:textColor">@color/on_ink</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="Widget.PaletteCard.ActionLabel.Secondary" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">0.05</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="Widget.PaletteCard.Link" parent="">
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/ink_soft</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="Widget.PaletteCard.PillButton" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:textColor">@color/ink_soft</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:drawableTint">@color/ink_soft</item>
+        <item name="android:drawablePadding">6dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:elevation">2dp</item>
+        <item name="android:outlineSpotShadowColor">@color/shadow_soft</item>
+        <item name="android:outlineAmbientShadowColor">@color/shadow_soft</item>
+    </style>
+
+</resources>

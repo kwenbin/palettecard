@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 暖象牙底 + 浓缩咖啡墨色 + 柔和彩妆色点缀 -->
+    <color name="background">#F6F1EA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_soft">#FCF9F5</color>
+    <color name="surface_glass">#F2FFFFFF</color>
+    <color name="disabled_surface">#EFE8E0</color>
+    <color name="ink">#211A16</color>
+    <color name="ink_soft">#4E433B</color>
+    <color name="muted">#8B7D72</color>
+    <color name="muted_light">#B6A99D</color>
+    <color name="line">#EEE5DB</color>
+    <color name="line_strong">#DFD3C6</color>
+    <color name="on_ink">#FFFFFF</color>
+    <color name="chip_bg">#F1EAE1</color>
+    <color name="chip_bg_soft">#F7F1EA</color>
+    <color name="badge_bg">#F0FFFFFF</color>
+    <color name="green">#5C9276</color>
+    <color name="green_soft">#E4F0E8</color>
+    <color name="scrim">#9918120E</color>
+    <color name="ripple_light">#40FFFFFF</color>
+    <color name="ripple_dark">#1A1A1410</color>
+    <color name="icon_background">#261E19</color>
+    <color name="placeholder">#EFE7DD</color>
+    <color name="hint_background">#ED211A16</color>
+    <color name="warning">#A85B3C</color>
+    <color name="warning_soft">#F8E9E1</color>
+    <color name="shadow_warm">#59A07C61</color>
+    <color name="shadow_soft">#339A7A62</color>
+    <color name="accent_rose">#DE8FA9</color>
+    <color name="accent_periwinkle">#8297DC</color>
+    <color name="accent_apricot">#F1B18C</color>
+    <color name="accent_sage">#9DBBA8</color>
+    <color name="accent_cream">#F4E3D0</color>
+    <color name="white_80">#CCFFFFFF</color>
+    <color name="white_70">#B3FFFFFF</color>
+    <color name="white_45">#73FFFFFF</color>
+    <color name="white_24">#3DFFFFFF</color>
+    <color name="white_14">#24FFFFFF</color>
+    <color name="viewer_background">#14100E</color>
+</resources>

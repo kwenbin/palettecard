@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 第一行：旋钮偏左 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,6.4 H7.2 M12.4,6.4 H20"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M7.3,6.4 A2.5,2.5 0 1 1 12.3,6.4 A2.5,2.5 0 1 1 7.3,6.4 Z" />
+    <!-- 第二行：旋钮偏右 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,12 H12.6 M17.8,12 H20"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.7,12 A2.5,2.5 0 1 1 17.7,12 A2.5,2.5 0 1 1 12.7,12 Z" />
+    <!-- 第三行：旋钮靠左 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,17.6 H5.6 M10.8,17.6 H20"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M5.7,17.6 A2.5,2.5 0 1 1 10.7,17.6 A2.5,2.5 0 1 1 5.7,17.6 Z" />
+</vector>

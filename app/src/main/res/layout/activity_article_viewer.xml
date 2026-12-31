@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/viewer_background">
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/viewerPager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:defaultFocusHighlightEnabled="false" />
+
+    <!-- 顶部浮层：返回 / 计数 / 图片操作 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingTop="10dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@+id/viewerBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_circle_button"
+            android:clickable="true"
+            android:contentDescription="@string/viewer_back_desc"
+            android:elevation="3dp"
+            android:focusable="true"
+            android:outlineAmbientShadowColor="@color/shadow_soft"
+            android:outlineSpotShadowColor="@color/shadow_soft"
+            android:padding="10dp"
+            android:src="@drawable/ic_back"
+            android:tint="@color/ink" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/viewerCounter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_hint"
+            android:elevation="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:minWidth="64dp"
+            android:paddingLeft="14dp"
+            android:paddingTop="8dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="8dp"
+            android:textColor="@color/on_ink"
+            android:textSize="12.5sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/viewerActions"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_circle_button"
+            android:clickable="true"
+            android:contentDescription="@string/viewer_actions_desc"
+            android:elevation="3dp"
+            android:focusable="true"
+            android:outlineAmbientShadowColor="@color/shadow_soft"
+            android:outlineSpotShadowColor="@color/shadow_soft"
+            android:padding="11dp"
+            android:src="@drawable/ic_save"
+            android:tint="@color/ink" />
+    </LinearLayout>
+
+    <!-- 底部提示胶囊 -->
+    <TextView
+        android:id="@+id/viewerHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginLeft="18dp"
+        android:layout_marginRight="18dp"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_badge"
+        android:elevation="2dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingExtra="2dp"
+        android:maxWidth="340dp"
+        android:maxLines="2"
+        android:paddingLeft="14dp"
+        android:paddingTop="8dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="8dp"
+        android:text="@string/viewer_hint"
+        android:textColor="@color/ink_soft"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/hintView"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="84dp"
+        android:background="@drawable/bg_hint"
+        android:elevation="20dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxWidth="310dp"
+        android:maxLines="2"
+        android:paddingLeft="18dp"
+        android:paddingTop="11dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="11dp"
+        android:textColor="@color/on_ink"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+</FrameLayout>

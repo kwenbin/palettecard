@@ -1,0 +1,24 @@
+.gradle/
+.idea/
+build/
+local.properties
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+app/build/
+
+# 本地保留的历史构建，不纳入公开仓库
+dist/PaletteCard-0.2.2-debug.apk
+dist/PaletteCard-0.3.0-debug.apk
+dist/PaletteCard-0.3.1-debug.apk
+dist/PaletteCard-0.3.2-debug.apk
+dist/PaletteCard-0.3.3-debug.apk
+
+# 含第三方贴图照片的截图仅本地保留，不纳入公开仓库
+docs/screenshots/14-wechat-article.png
+docs/screenshots/15-wechat-viewer.png
+docs/screenshots/16-wechat-actions.png
+docs/screenshots/18-wechat-imported-result.png
+docs/screenshots/19-wechat-text-expanded.png
+docs/screenshots/20-wechat-text-tags.png
