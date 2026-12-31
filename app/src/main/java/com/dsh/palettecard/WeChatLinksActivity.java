@@ -2,9 +2,11 @@ package com.dsh.palettecard;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -13,16 +15,20 @@ import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 贴图浏览：类似聊天界面的链接管理页。
@@ -31,9 +37,13 @@ import java.util.Locale;
  */
 public class WeChatLinksActivity extends Activity {
 
+    private static final int THUMB_DECODE_MAX_SIDE = 180;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService thumbExecutor = Executors.newSingleThreadExecutor();
     private final List<WeChatLinkStore.Link> links = new ArrayList<>();
 
+    private LruCache<String, Bitmap> thumbCache;
     private RecyclerView listView;
     private LinearLayoutManager layoutManager;
     private LinkAdapter adapter;
@@ -47,9 +57,25 @@ public class WeChatLinksActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_wechat_links);
         applySystemBars();
+        int cacheKb = (int) Math.min(8 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 16);
+        thumbCache = new LruCache<String, Bitmap>(Math.max(1024, cacheKb)) {
+            @Override
+            protected int sizeOf(String key, Bitmap value) {
+                return Math.max(1, value.getByteCount() / 1024);
+            }
+        };
         bindViews();
         configureViews();
         loadLinks();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (adapter != null && !links.isEmpty()) {
+            // 从贴图页返回后刷新：离线缓存摘要与首图缩略图可能已经更新
+            adapter.notifyDataSetChanged();
+        }
     }
 
     private void applySystemBars() {
@@ -146,9 +172,14 @@ public class WeChatLinksActivity extends Activity {
         hideKeyboard();
     }
 
-    private void deleteLink(long time) {
+    private void deleteLink(WeChatLinkStore.Link target) {
         links.clear();
-        links.addAll(WeChatLinkStore.remove(this, time));
+        links.addAll(WeChatLinkStore.remove(this, target.time));
+        // 删除聊天记录的同时，清掉这条链接的离线缓存目录（图片与正文 meta.json）
+        WeChatArticleLoader.deleteCache(this, target.url);
+        if (thumbCache != null) {
+            thumbCache.evictAll();
+        }
         adapter.notifyDataSetChanged();
         updateEmptyState();
     }
@@ -163,6 +194,10 @@ public class WeChatLinksActivity extends Activity {
 
     private String formatTime(long time) {
         return new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date(time));
+    }
+
+    private static String formatMegabytes(long bytes) {
+        return String.format(Locale.US, "%.1f MB", Math.max(0L, bytes) / (1024.0 * 1024.0));
     }
 
     private void showHint(int messageRes) {
@@ -198,7 +233,58 @@ public class WeChatLinksActivity extends Activity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
+        thumbExecutor.shutdownNow();
+        if (thumbCache != null) {
+            thumbCache.evictAll();
+        }
         super.onDestroy();
+    }
+
+    /** 绑定左侧方形缩略图：有缓存用第一张图（异步解码 + 内存缓存），否则显示通用占位。 */
+    private void bindThumb(LinkHolder holder, String url, File cover) {
+        holder.thumb.setTag(null);
+        if (cover == null || !cover.isFile()) {
+            holder.thumb.setImageDrawable(null);
+            holder.thumb.setVisibility(View.GONE);
+            holder.thumbPlaceholder.setVisibility(View.VISIBLE);
+            return;
+        }
+        final String key = url + "|" + cover.getAbsolutePath() + "|"
+                + cover.lastModified() + "|" + cover.length();
+        holder.thumb.setTag(key);
+        Bitmap cached = thumbCache.get(key);
+        if (cached != null) {
+            holder.thumb.setImageBitmap(cached);
+            holder.thumb.setVisibility(View.VISIBLE);
+            holder.thumbPlaceholder.setVisibility(View.GONE);
+            return;
+        }
+        holder.thumb.setImageDrawable(null);
+        holder.thumb.setVisibility(View.GONE);
+        holder.thumbPlaceholder.setVisibility(View.VISIBLE);
+        final File file = cover;
+        thumbExecutor.execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                bitmap = ImageLoader.decodeFile(file, THUMB_DECODE_MAX_SIDE).bitmap;
+            } catch (Throwable ignored) {
+                // 解码失败保持通用占位
+            }
+            if (bitmap != null) {
+                thumbCache.put(key, bitmap);
+            }
+            final Bitmap result = bitmap;
+            mainHandler.post(() -> {
+                if (result == null || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (key.equals(holder.thumb.getTag())) {
+                    holder.thumb.setImageBitmap(result);
+                    holder.thumb.setVisibility(View.VISIBLE);
+                    holder.thumbPlaceholder.setVisibility(View.GONE);
+                }
+            });
+        });
     }
 
     private final class LinkAdapter extends RecyclerView.Adapter<LinkHolder> {
@@ -213,11 +299,25 @@ public class WeChatLinksActivity extends Activity {
         @Override
         public void onBindViewHolder(LinkHolder holder, int position) {
             WeChatLinkStore.Link link = links.get(position);
+            WeChatArticleLoader.CachedInfo cachedInfo =
+                    WeChatArticleLoader.cachedInfo(WeChatLinksActivity.this, link.url);
             holder.url.setText(link.url);
             holder.meta.setText(getString(
                     R.string.wechat_links_bubble_meta_format, formatTime(link.time)));
-            holder.bubble.setContentDescription(
-                    getString(R.string.wechat_links_bubble_desc_format, link.url));
+            if (!cachedInfo.isEmpty()) {
+                String cacheLine = getString(R.string.wechat_links_bubble_cache_format,
+                        cachedInfo.imageCount, formatMegabytes(cachedInfo.totalBytes));
+                holder.cacheRow.setVisibility(View.VISIBLE);
+                holder.cacheText.setText(cacheLine);
+                holder.bubble.setContentDescription(getString(
+                        R.string.wechat_links_bubble_desc_cached_format, link.url, cacheLine));
+            } else {
+                holder.cacheRow.setVisibility(View.GONE);
+                holder.cacheText.setText("");
+                holder.bubble.setContentDescription(
+                        getString(R.string.wechat_links_bubble_desc_format, link.url));
+            }
+            bindThumb(holder, link.url, cachedInfo.coverFile);
             holder.bubble.setOnClickListener(view -> {
                 int pos = holder.getBindingAdapterPosition();
                 if (pos < 0 || pos >= links.size()) {
@@ -231,14 +331,30 @@ public class WeChatLinksActivity extends Activity {
                     return true;
                 }
                 final WeChatLinkStore.Link target = links.get(pos);
+                final WeChatArticleLoader.CachedInfo info =
+                        WeChatArticleLoader.cachedInfo(WeChatLinksActivity.this, target.url);
+                String title = getString(info.isEmpty()
+                        ? R.string.wechat_links_delete_title
+                        : R.string.wechat_links_delete_title_cached);
+                String message = info.isEmpty()
+                        ? getString(R.string.wechat_links_delete_message_nocache)
+                        : getString(R.string.wechat_links_delete_message_cached_format,
+                                info.imageCount);
                 WeChatImageActions.showConfirmDialog(
                         WeChatLinksActivity.this,
-                        getString(R.string.wechat_links_delete_title),
-                        getString(R.string.wechat_links_delete_message),
+                        title,
+                        message,
                         getString(R.string.dialog_delete_confirm),
-                        () -> deleteLink(target.time));
+                        () -> deleteLink(target));
                 return true;
             });
+        }
+
+        @Override
+        public void onViewRecycled(LinkHolder holder) {
+            super.onViewRecycled(holder);
+            holder.thumb.setTag(null);
+            holder.thumb.setImageDrawable(null);
         }
 
         @Override
@@ -251,12 +367,20 @@ public class WeChatLinksActivity extends Activity {
         final View bubble;
         final TextView url;
         final TextView meta;
+        final View cacheRow;
+        final TextView cacheText;
+        final ImageView thumb;
+        final ImageView thumbPlaceholder;
 
         LinkHolder(View itemView) {
             super(itemView);
             bubble = itemView.findViewById(R.id.bubble);
             url = itemView.findViewById(R.id.linkUrl);
             meta = itemView.findViewById(R.id.linkMeta);
+            cacheRow = itemView.findViewById(R.id.linkCacheRow);
+            cacheText = itemView.findViewById(R.id.linkCache);
+            thumb = itemView.findViewById(R.id.linkThumb);
+            thumbPlaceholder = itemView.findViewById(R.id.linkThumbPlaceholder);
         }
     }
 }

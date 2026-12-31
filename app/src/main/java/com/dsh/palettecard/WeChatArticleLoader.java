@@ -65,6 +65,25 @@ public final class WeChatArticleLoader {
         }
     }
 
+    /** 一条链接当前离线缓存的摘要：图片张数、缓存目录总字节数、用作缩略图的首张图片。 */
+    public static final class CachedInfo {
+        public final int imageCount;
+        public final long totalBytes;
+        public final File coverFile;
+
+        CachedInfo(int imageCount, long totalBytes, File coverFile) {
+            this.imageCount = imageCount;
+            this.totalBytes = totalBytes;
+            this.coverFile = coverFile;
+        }
+
+        public boolean isEmpty() {
+            return imageCount <= 0;
+        }
+    }
+
+    private static final CachedInfo EMPTY_CACHE = new CachedInfo(0, 0L, null);
+
     private static final String TAG = "WeChatArticleLoader";
     private static final String ARTICLES_DIR = "wechat_articles";
     private static final String META_FILE = "meta.json";
@@ -134,6 +153,55 @@ public final class WeChatArticleLoader {
         } catch (Exception error) {
             return null;
         }
+    }
+
+    /**
+     * 读取某条链接的离线缓存摘要（不联网）。没有可用缓存（meta.json 缺失 / 图片已被清理）时返回空摘要。
+     */
+    public static CachedInfo cachedInfo(Context context, String rawUrl) {
+        Article article = loadCached(context, rawUrl);
+        if (article == null || article.images.isEmpty()) {
+            return EMPTY_CACHE;
+        }
+        File dir = articleDir(context, article.url);
+        long total = 0L;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isFile()) {
+                    total += file.length();
+                }
+            }
+        }
+        File cover = fileFor(context, article.url, article.images.get(0));
+        if (!cover.isFile()) {
+            cover = null;
+        }
+        return new CachedInfo(article.images.size(), total, cover);
+    }
+
+    /** 删除某条链接的整个离线缓存目录（图片、正文 meta.json 等）；没有缓存时返回 false。 */
+    public static boolean deleteCache(Context context, String rawUrl) {
+        String url = WeChatUrl.normalize(rawUrl);
+        if (url == null) {
+            return false;
+        }
+        return deleteRecursively(articleDir(context, url));
+    }
+
+    private static boolean deleteRecursively(File file) {
+        if (file == null || !file.exists()) {
+            return false;
+        }
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        return file.delete();
     }
 
     /**

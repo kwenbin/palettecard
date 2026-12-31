@@ -11,6 +11,20 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 > 画面里的示例插画是本项目用图像生成模型制作的原创插画
 > （原图见 `tools/sample_illustration_source.jpg`），不是下载的照片。
 
+## 0.3.5 改动
+
+- **删除贴图链接时一并清理离线缓存**：
+  - 长按气泡的确认框会区分是否已有离线缓存：已缓存的链接明确提示会同时删除聊天记录、已下载的图片与正文文字；
+    没有缓存的链接只提示移除记录
+  - 确认删除后会同时删除 `filesDir/wechat_articles/<链接SHA-256>/` 下的全部离线图片与 `meta.json`（含正文文字），
+    不再残留无法在界面里管理的缓存文件
+- **贴图浏览气泡升级**：
+  - 每个链接气泡左侧新增 46dp 方形圆角缩略图：尚未点开的链接显示通用图片占位；进入贴图页下载完成后，
+    自动改用该帖的第一张图片作为缩略图（内存 LRU 缓存，按首图文件变化自动失效）
+  - 已有离线缓存时，气泡内显示“已离线缓存 N 张图 · 共 X.X MB”信息条，方便了解每条链接占用的离线空间
+  - 从贴图页返回贴图浏览时自动刷新缩略图与缓存信息；删除链接时同步清空缩略图缓存
+- 版本号 `0.3.5`（versionCode 12）
+
 ## 0.3.4 改动
 
 - **工具箱第 3 格新增“贴图浏览”**（浅粉卡片 + 气泡下载图标），其余 6 格仍为预留位
@@ -146,13 +160,14 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 | --- | --- | --- |
 | ![设置-圆角方形](docs/screenshots/09-settings-rounded.png) | ![长按取色](docs/screenshots/07-result-picker-picked.png) | ![12张结果](docs/screenshots/12-result-many.png) |
 
-| 贴图浏览 · 空状态 | 贴图浏览 · 聊天气泡（外部打开的链接） |
+| 贴图浏览 · 空状态 | 贴图浏览 · 聊天气泡（示例链接 + 占位缩略图） |
 | --- | --- |
 | ![贴图浏览-空](docs/screenshots/17-wechat-chat-empty.png) | ![贴图浏览-气泡](docs/screenshots/13-wechat-chat.png) |
 
 > 截图来自 Android 14（API 34）模拟器，1080×2400 @ 420dpi，由 `adb exec-out screencap` 直接截取。
 > 12 张照片的测试图是构建时生成的纯色色块图，仅用于验证“单次 9 张 + 继续添加”；
-> 贴图浏览聊天截图使用的是示例占位链接（`EXAMPLE_LINK_0001` / `EXAMPLE_LINK_0002`），不代表真实文章。
+> 贴图浏览聊天截图使用的是示例占位链接（`EXAMPLE_LINK_0001` / `EXAMPLE_LINK_0002`），不代表真实文章，
+> 气泡左侧为未缓存时的通用占位缩略图；缓存后会换成第一张图缩略图，并显示“已离线缓存 N 张图 · 共 X.X MB”。
 > 贴图页、正文阅读、全屏查看、图片操作与存入结果等含第三方贴图照片的截图未包含在本仓库中。
 
 ## 0.2.2 改动
@@ -237,13 +252,13 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 已编译的 APK：
 
 ```text
-dist/PaletteCard-0.3.4-debug.apk
+dist/PaletteCard-0.3.5-debug.apk
 ```
 
 传到 Android 10+ 手机安装即可（debug 包，安装时可能提示“未知来源”）。也可以：
 
 ```bash
-adb install -r dist/PaletteCard-0.3.4-debug.apk
+adb install -r dist/PaletteCard-0.3.5-debug.apk
 ```
 
 > 当前 APK 使用 Android 默认 debug 签名，适合自用和测试。上架应用商店需要换成
@@ -285,8 +300,9 @@ adb install -r dist/PaletteCard-0.3.4-debug.apk
    - 轻点方案里的色块复制；底部“保存色卡 / 分享”导出当前方案图。
    - 选择纯黑或纯白时，明度阶梯以外的方案会变灰并显示不支持，不能保存/分享；
 8. 工具箱第 3 格“贴图浏览”：底部粘贴微信贴图链接（`https://mp.weixin.qq.com/s/…`）发送，
-   聊天区出现可点击气泡；点气泡进入贴图页（首次联网下载并缓存，之后离线可看）；
-   长按气泡可删除记录（只删记录，不删已下载的离线图片）；
+   聊天区出现可点击气泡，左侧方形缩略图在未缓存时显示通用占位；点气泡进入贴图页（首次联网下载并缓存，之后离线可看）；
+   下载完成后返回列表，缩略图会自动换成第一张图片，气泡里显示“已离线缓存 N 张图 · 共 X.X MB”；
+   长按气泡可删除记录，并同时删除这条链接的离线图片与正文文字；
 9. 贴图页：标题与图片张数下方显示这一帖的正文文字（没有文字则不显示）；正文较长时默认折叠 4 行，
    点“展开全文”阅读完整文字，点“收起”恢复折叠；轻点图片全屏查看（左右滑动、双击/双指缩放）；
    长按图片或点右上角按钮，选择“存入主色取色”（回到色卡取色时自动出现在列表，不覆盖旧照片）
@@ -389,11 +405,11 @@ app/src/main/
     MainActivity.java       多选照片、本地持久化与恢复、主页/结果页切换、ViewPager2、保存分享
     PhotosStore.java        已添加照片的私有目录存储（SHA-256 去重、临时文件与孤儿文件清理）
     ToolboxActivity.java    工具箱 9 宫格页：色卡取色、配色方案、贴图浏览 + 6 个预留扩展格
-    WeChatLinksActivity.java 贴图浏览：聊天式链接管理（发送、持久化、点击进贴图页、长按删除）
+    WeChatLinksActivity.java 贴图浏览：聊天式链接管理（发送、持久化、气泡首图缩略图与离线缓存信息、长按删除并清理缓存）
     ArticleActivity.java    微信贴图页：离线缓存优先、联网抓取、图片网格、正文折叠/展开、刷新/重试、接收外部链接与分享
     ArticleViewerActivity.java 贴图全屏查看（ViewPager2 滑动 + 缩放）
     ZoomImageView.java      全屏查看的双指/双击缩放与拖动
-    WeChatArticleLoader.java 文章抓取、图片下载（失败自动重试）、正文与 meta.json、缓存目录管理
+    WeChatArticleLoader.java 文章抓取、图片下载（失败自动重试）、正文与 meta.json、缓存摘要与缓存目录删除
     WeChatHtmlParser.java   纯 Java HTML 解析（图片：picture_page_info_list / js_content；正文：content_noencode / js_content / og:description）
     WeChatUrl.java          微信贴图链接识别、规范化与缓存 key
     WeChatLinkStore.java    贴图浏览聊天记录的持久化
@@ -429,6 +445,7 @@ app/src/main/
     layout/item_add_tile.xml       末尾“添加”位置
     layout/item_tool_placeholder.xml 工具箱“敬请期待”占位格
     layout/activity_wechat_links.xml 贴图浏览（聊天式输入框 + 气泡列表 + 空状态）
+    layout/item_link_message.xml   贴图浏览气泡（左侧方形缩略图 + 链接 + 离线缓存信息）
     layout/activity_article.xml    微信贴图页（信息卡片含可展开正文 + 两列图片网格 + 加载/错误态）
     layout/activity_article_viewer.xml 贴图全屏查看（深色浮层）
     layout/dialog_image_actions.xml 图片操作弹窗
@@ -447,18 +464,27 @@ tools/
 docs/card-preview.jpg             导出色卡预览（圆形，模拟器实际导出）
 docs/card-preview-rounded.jpg     导出色卡预览（小圆角方形，模拟器实际导出）
 docs/scheme-preview.jpg           导出配色方案预览（模拟器实际导出）
-docs/screenshots/                 0.3.4 界面截图
+docs/screenshots/                 0.3.4 / 0.3.5 界面截图
 ```
 
 ## 已验证 / 未验证
 
-已验证（0.3.4，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
+已验证（0.3.5，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
 
-- `assembleDebug` 成功，生成约 8.3 MB 的 APK；`lintDebug` 通过（0 error，仅剩资源/布局建议类 warning）
+- `assembleDebug` 成功，生成约 8.2 MB 的 APK；`lintDebug` 通过（0 error，93 warnings，均为资源/布局建议类提示）
 - 界面截图见 `docs/screenshots/`：主页（3 种状态）、工具箱（色卡取色 / 配色方案 / 贴图浏览 + 6 个预留格）、
   配色方案页、HSV 选择器、结果页（色卡 / 取色）、设置页、贴图浏览（空状态 / 气泡）；
   贴图页（正文折叠 / 展开全文 / 短文本）、全屏查看、图片操作、存入后的结果页等含第三方贴图照片的截图
   未包含在本仓库中（功能本身已在 0.3.4 验证，记录见下方）
+- 0.3.5 验证：
+  - 贴图浏览发送示例占位链接 `https://mp.weixin.qq.com/s/EXAMPLE_LINK_0001`：未缓存时气泡左侧显示通用图片占位，
+    气泡内不显示缓存信息条；长按弹出“删除这条贴图链接？”与“会从贴图浏览的聊天记录里移除这条记录；这条链接还没有离线缓存。”
+  - 发送一篇真实图片贴链接（为不公开他人链接，链接与标题不在此列出）并点气泡下载：4 张图片 + `meta.json`
+    写入 `files/wechat_articles/<hash>/`（合计 5,024,237 字节）；返回贴图浏览后自动刷新，气泡左侧换成第一张图缩略图，
+    气泡内出现“已离线缓存 4 张图 · 共 4.8 MB”信息条
+  - 长按已缓存气泡弹出“删除这条贴图链接和离线缓存？”，说明“会同时删除这条链接的聊天记录，以及已离线缓存的 4 张图片和正文文字，删除后无法恢复。”；
+    点“删除”后聊天记录只剩另一条示例链接，`files/wechat_articles` 目录为空（图片与 `meta.json` 一并删除）
+  - 新版 `13-wechat-chat.png` 截图已更新为示例占位链接 + 占位缩略图（不含真实链接与第三方照片）
 - 0.3.4 验证：
   - 用一篇真实图片贴链接（为不公开他人链接，下文统一用示例占位链接 `https://mp.weixin.qq.com/s/EXAMPLE_LINK_001` 代指）在贴图浏览粘贴发送：
     气泡出现并写入 `wechat_links`；点气泡进入贴图页，首次联网抓取标题与 7 张图片，
@@ -527,7 +553,7 @@ docs/screenshots/                 0.3.4 界面截图
   保存/分享变淡并拦截提示，明度阶梯仍可用；接近白色的色块会带一圈极淡描边
 - 导出效果见 `docs/card-preview.jpg`、`docs/scheme-preview.jpg`
 - APK manifest 权限：`android.permission.INTERNET`（仅贴图浏览联网）与 AndroidX 自动生成的
-  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.4`（versionCode 11）
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.5`（versionCode 12）
 
 尚未验证：
 
@@ -559,15 +585,15 @@ docs/screenshots/                 0.3.4 界面截图
   点刷新可补齐。App 已对单张图片失败自动重试一次
 - 贴图全屏查看的双指捏合、双击放大、放大后拖动未通过自动化手势逐项验证（左右滑动翻页、长按菜单与保存已验证）
 - 贴图文章的离线缓存不会自动过期，文章更新后需要手动点右上角刷新；视频、直播、音频等非图片内容会被忽略
-- 贴图浏览的聊天记录与文章缓存目前没有“清空全部缓存”入口（删除气泡只删记录不删离线图片）；
-  长期浏览大量文章后占用空间会持续增长
+- 贴图浏览的聊天记录与文章缓存目前没有“清空全部缓存”入口（删除单条链接会同时删除它的离线图片与正文）；
+  长期浏览大量文章后占用空间会持续增长，需要逐条删除链接来清理
 - 微信页面结构可能调整，或对部分链接返回验证页/空壳页；此时贴图页会提示“没有找到图片 / 加载失败”并可重试
 - 当前是 debug 签名，不是可上架的正式包。
 
 ## 后续可以继续做
 
 - 工具箱 6 个预留格继续接入新工具（如对比度检查、色板收藏、颜色命名等）
-- 贴图浏览继续完善：普通图文实测、视频封面/动图支持、离线缓存管理（单篇/全部清理、占用统计）等
+- 贴图浏览继续完善：普通图文实测、视频封面/动图支持、全部缓存一键清理与总占用统计等
 - 照片数量已不设上限；数量很多时改为按需解码当前页并回收离屏图片，控制内存占用
 - 自定义提取数量、锁定/排除某些颜色
 - 颜色占比、颜色命名、HEX / RGB / HSL 格式切换

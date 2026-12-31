@@ -2,61 +2,133 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingLeft="44dp"
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
 
+    <!-- 缩略图 + 气泡：整体靠右，缩略图在气泡左侧 -->
     <LinearLayout
-        android:id="@+id/bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:background="@drawable/bg_bubble_sent"
-        android:clickable="true"
-        android:elevation="4dp"
-        android:focusable="true"
-        android:orientation="vertical"
-        android:outlineAmbientShadowColor="@color/shadow_soft"
-        android:outlineSpotShadowColor="@color/shadow_warm"
-        android:paddingLeft="16dp"
-        android:paddingTop="12dp"
-        android:paddingRight="14dp"
-        android:paddingBottom="11dp">
+        android:layout_gravity="bottom|end"
+        android:gravity="bottom"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/linkUrl"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.25"
-            android:maxWidth="272dp"
-            android:textColor="@color/on_ink"
-            android:textSize="13sp" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+        <!-- 方形缩略图：未缓存时显示通用占位，缓存后显示第一张图片 -->
+        <FrameLayout
+            android:id="@+id/linkThumbContainer"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_thumbnail"
+            android:importantForAccessibility="no">
 
             <ImageView
-                android:layout_width="12dp"
-                android:layout_height="12dp"
+                android:id="@+id/linkThumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_thumbnail"
+                android:clipToOutline="true"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_tool_article"
-                android:tint="@color/white_70" />
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/linkThumbPlaceholder"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_photo"
+                android:tint="@color/muted" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/bubble"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_bubble_sent"
+            android:clickable="true"
+            android:elevation="4dp"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:outlineAmbientShadowColor="@color/shadow_soft"
+            android:outlineSpotShadowColor="@color/shadow_warm"
+            android:paddingLeft="16dp"
+            android:paddingTop="12dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="11dp">
 
             <TextView
-                android:id="@+id/linkMeta"
+                android:id="@+id/linkUrl"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
                 android:includeFontPadding="false"
-                android:letterSpacing="0.02"
-                android:textColor="@color/white_70"
-                android:textSize="10.5sp" />
+                android:lineSpacingMultiplier="1.25"
+                android:maxWidth="236dp"
+                android:textColor="@color/on_ink"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/linkCacheRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_bubble_cache"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="7dp"
+                android:paddingTop="3dp"
+                android:paddingRight="9dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_check"
+                    android:tint="@color/white_80" />
+
+                <TextView
+                    android:id="@+id/linkCache"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.02"
+                    android:maxWidth="216dp"
+                    android:textColor="@color/white_80"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_tool_article"
+                    android:tint="@color/white_70" />
+
+                <TextView
+                    android:id="@+id/linkMeta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.02"
+                    android:textColor="@color/white_70"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

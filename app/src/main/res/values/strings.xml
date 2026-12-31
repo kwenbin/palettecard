@@ -164,9 +164,13 @@
     <string name="wechat_links_empty_body">把微信里的贴图链接粘贴到下方发送，气泡会出现在这里；点气泡即可浏览图片并离线保存。</string>
     <string name="wechat_links_example">示例链接：https://mp.weixin.qq.com/s/…</string>
     <string name="wechat_links_bubble_meta_format">点击查看贴图 · %1$s</string>
+    <string name="wechat_links_bubble_cache_format">已离线缓存 %1$d 张图 · 共 %2$s</string>
     <string name="wechat_links_bubble_desc_format">微信贴图链接 %1$s，点击查看图片，长按删除</string>
+    <string name="wechat_links_bubble_desc_cached_format">微信贴图链接 %1$s，%2$s，点击查看图片，长按删除</string>
     <string name="wechat_links_delete_title">删除这条贴图链接？</string>
-    <string name="wechat_links_delete_message">只会从贴图浏览的聊天记录里移除这条记录，已经下载的离线图片不会被删除。</string>
+    <string name="wechat_links_delete_title_cached">删除这条贴图链接和离线缓存？</string>
+    <string name="wechat_links_delete_message_nocache">会从贴图浏览的聊天记录里移除这条记录；这条链接还没有离线缓存。</string>
+    <string name="wechat_links_delete_message_cached_format">会同时删除这条链接的聊天记录，以及已离线缓存的 %1$d 张图片和正文文字，删除后无法恢复。</string>
     <string name="dialog_delete_confirm">删除</string>
 
     <string name="article_top_title">贴图</string>
