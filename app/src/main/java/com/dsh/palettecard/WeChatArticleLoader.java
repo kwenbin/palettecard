@@ -404,12 +404,18 @@ public final class WeChatArticleLoader {
 
     private static HttpURLConnection openConnection(String urlString, String referer, String accept)
             throws IOException {
+        return openConnection(urlString, referer, accept,
+                CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+    }
+
+    private static HttpURLConnection openConnection(String urlString, String referer, String accept,
+            int connectTimeoutMs, int readTimeoutMs) throws IOException {
         String current = urlString;
         for (int redirect = 0; redirect < 5; redirect++) {
             HttpURLConnection connection = (HttpURLConnection) new URL(current).openConnection();
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setConnectTimeout(connectTimeoutMs);
+            connection.setReadTimeout(readTimeoutMs);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("User-Agent", USER_AGENT);
             connection.setRequestProperty("Accept", accept);
@@ -440,10 +446,22 @@ public final class WeChatArticleLoader {
         return httpGetText(url);
     }
 
+    /** 带超时的页面/样式获取，供离线快照抓取样式时限制等待时间。 */
+    public static String fetchHtml(String url, int connectTimeoutMs, int readTimeoutMs)
+            throws IOException {
+        return httpGetText(url, connectTimeoutMs, readTimeoutMs);
+    }
+
     private static String httpGetText(String url) throws IOException {
+        return httpGetText(url, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+    }
+
+    private static String httpGetText(String url, int connectTimeoutMs, int readTimeoutMs)
+            throws IOException {
         HttpURLConnection connection = openConnection(
                 url, "https://mp.weixin.qq.com/",
-                "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                connectTimeoutMs, readTimeoutMs);
         try (InputStream input = connection.getInputStream()) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             byte[] buffer = new byte[16 * 1024];

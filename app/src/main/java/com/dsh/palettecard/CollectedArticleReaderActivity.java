@@ -318,7 +318,7 @@ public class CollectedArticleReaderActivity extends Activity {
                     article.title, article.account);
         }
         showState(STATE_CONTENT);
-        applyReaderMode(false);
+        applyReaderMode();
     }
 
     private void showState(int state) {
@@ -344,7 +344,7 @@ public class CollectedArticleReaderActivity extends Activity {
         readerMode = target;
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                 .putString(KEY_READER_MODE, target).apply();
-        applyReaderMode(true);
+        applyReaderMode();
     }
 
     private boolean snapshotAvailable(CollectedArticleLoader.CollectedArticle article) {
@@ -352,13 +352,13 @@ public class CollectedArticleReaderActivity extends Activity {
                 && localFile(article.htmlFile) != null;
     }
 
-    private void applyReaderMode(boolean userSwitch) {
+    private void applyReaderMode() {
         if (currentArticle == null) {
             return;
         }
         boolean wantWeb = MODE_WEB.equals(readerMode);
         boolean webAvailable = snapshotAvailable(currentArticle);
-        if (wantWeb && !webAvailable && userSwitch) {
+        if (wantWeb && !webAvailable) {
             showHint(R.string.reader_snapshot_missing);
         }
         boolean useWeb = wantWeb && webAvailable;

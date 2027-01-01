@@ -540,13 +540,20 @@ public final class ArticleSnapshotBuilder {
             }
         });
         int attempts = 0;
+        long deadline = System.currentTimeMillis() + 25000L;
         for (String href : candidates) {
             if (attempts >= MAX_CSS_FETCH) {
                 break;
             }
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining < 1500L) {
+                break;
+            }
             attempts++;
             try {
-                String css = WeChatArticleLoader.fetchHtml(href);
+                int connectTimeout = (int) Math.min(6000L, remaining);
+                int readTimeout = (int) Math.min(10000L, remaining);
+                String css = WeChatArticleLoader.fetchHtml(href, connectTimeout, readTimeout);
                 if (css == null || css.isEmpty() || css.length() > MAX_CSS_BYTES) {
                     continue;
                 }
