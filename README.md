@@ -492,7 +492,7 @@ docs/screenshots/                 0.3.4 – 0.3.6 界面截图
 
 已验证（0.3.6，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
 
-- `assembleDebug` 成功，生成约 8.2 MB 的 APK；`lintDebug` 通过（0 error，98 warnings，均为资源/布局建议类提示）
+- `assembleDebug` 成功，生成约 8.5 MB 的 APK；`lintDebug` 通过（0 error，98 warnings，均为资源/布局建议类提示）
 - 界面截图见 `docs/screenshots/`：主页（3 种状态）、工具箱（色卡取色 / 配色方案 / 贴图浏览 + 6 个预留格）、
   配色方案页、HSV 选择器、结果页（色卡 / 取色）、设置页、贴图浏览（空状态 / 气泡）；
   贴图页（正文折叠 / 展开全文 / 短文本）、全屏查看、图片操作、存入后的结果页等含第三方贴图照片的截图
