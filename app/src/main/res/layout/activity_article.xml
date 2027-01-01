@@ -70,6 +70,30 @@
                     android:textSize="9.5sp" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/openOriginalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_tool_button"
+                android:clickable="true"
+                android:contentDescription="@string/article_open_original_desc"
+                android:drawablePadding="4dp"
+                android:drawableStart="@drawable/ic_open_external"
+                android:drawableTint="@color/ink"
+                android:elevation="3dp"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:outlineAmbientShadowColor="@color/shadow_soft"
+                android:outlineSpotShadowColor="@color/shadow_soft"
+                android:paddingLeft="10dp"
+                android:paddingRight="11dp"
+                android:text="@string/article_open_original"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
+
             <ImageView
                 android:id="@+id/refreshButton"
                 android:layout_width="42dp"
@@ -113,6 +137,18 @@
                     android:background="@drawable/bg_tile_icon_rose">
 
                     <ImageView
+                        android:id="@+id/articleAvatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_tile_icon_rose"
+                        android:clipToOutline="true"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/articleIcon"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:layout_gravity="center"
@@ -128,6 +164,20 @@
                     android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/articleAccount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.02"
+                        android:maxLines="1"
+                        android:textColor="@color/ink_soft"
+                        android:textSize="11.5sp"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/articleName"
@@ -163,18 +213,27 @@
                 android:background="@color/line"
                 android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/articleText"
+            <com.dsh.palettecard.MaxHeightScrollView
+                android:id="@+id/articleTextScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="9dp"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:lineSpacingMultiplier="1.45"
-                android:maxLines="4"
-                android:textColor="@color/ink_soft"
-                android:textSize="13sp"
-                android:visibility="gone" />
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/articleText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:lineSpacingMultiplier="1.45"
+                    android:maxLines="4"
+                    android:textColor="@color/ink_soft"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+            </com.dsh.palettecard.MaxHeightScrollView>
 
             <LinearLayout
                 android:id="@+id/articleTextToggle"

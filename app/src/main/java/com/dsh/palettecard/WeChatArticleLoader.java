@@ -52,29 +52,40 @@ public final class WeChatArticleLoader {
         public final String title;
         /** 贴图 / 文章正文文字（保留换行）；没有文字时为空字符串。 */
         public final String text;
+        /** 发布账号名称；取不到时为空字符串。 */
+        public final String account;
+        /** 本地头像文件名（位于该链接缓存目录下）；没有头像时为空字符串。 */
+        public final String avatarFileName;
         public final long fetchedAt;
         public final List<Image> images;
         public int failedCount;
 
-        Article(String url, String title, String text, long fetchedAt, List<Image> images) {
+        Article(String url, String title, String text, String account, String avatarFileName,
+                long fetchedAt, List<Image> images) {
             this.url = url;
             this.title = title;
             this.text = text == null ? "" : text;
+            this.account = account == null ? "" : account;
+            this.avatarFileName = avatarFileName == null ? "" : avatarFileName;
             this.fetchedAt = fetchedAt;
             this.images = images;
         }
     }
 
-    /** 一条链接当前离线缓存的摘要：图片张数、缓存目录总字节数、用作缩略图的首张图片。 */
+    /** 一条链接当前离线缓存的摘要：图片张数、缓存目录总字节数、用作缩略图的首张图片、账号名与头像。 */
     public static final class CachedInfo {
         public final int imageCount;
         public final long totalBytes;
         public final File coverFile;
+        public final String account;
+        public final File avatarFile;
 
-        CachedInfo(int imageCount, long totalBytes, File coverFile) {
+        CachedInfo(int imageCount, long totalBytes, File coverFile, String account, File avatarFile) {
             this.imageCount = imageCount;
             this.totalBytes = totalBytes;
             this.coverFile = coverFile;
+            this.account = account == null ? "" : account;
+            this.avatarFile = avatarFile;
         }
 
         public boolean isEmpty() {
@@ -82,7 +93,7 @@ public final class WeChatArticleLoader {
         }
     }
 
-    private static final CachedInfo EMPTY_CACHE = new CachedInfo(0, 0L, null);
+    private static final CachedInfo EMPTY_CACHE = new CachedInfo(0, 0L, null, "", null);
 
     private static final String TAG = "WeChatArticleLoader";
     private static final String ARTICLES_DIR = "wechat_articles";
@@ -126,6 +137,12 @@ public final class WeChatArticleLoader {
             JSONObject json = new JSONObject(metaText);
             String title = json.optString("title", DEFAULT_TITLE);
             String postText = json.optString("text", "");
+            String account = json.optString("account", "");
+            String avatarName = json.optString("avatarFile", "");
+            if (avatarName.isEmpty() || avatarName.contains("/") || avatarName.contains("\\")
+                    || !new File(dir, avatarName).isFile()) {
+                avatarName = "";
+            }
             long fetchedAt = json.optLong("fetchedAt", 0L);
             JSONArray array = json.optJSONArray("images");
             List<Image> images = new ArrayList<>();
@@ -149,7 +166,8 @@ public final class WeChatArticleLoader {
                 return null;
             }
             return new Article(
-                    url, title.isEmpty() ? DEFAULT_TITLE : title, postText, fetchedAt, images);
+                    url, title.isEmpty() ? DEFAULT_TITLE : title, postText, account, avatarName,
+                    fetchedAt, images);
         } catch (Exception error) {
             return null;
         }
@@ -177,7 +195,14 @@ public final class WeChatArticleLoader {
         if (!cover.isFile()) {
             cover = null;
         }
-        return new CachedInfo(article.images.size(), total, cover);
+        File avatar = null;
+        if (!article.avatarFileName.isEmpty()) {
+            File candidate = new File(dir, article.avatarFileName);
+            if (candidate.isFile()) {
+                avatar = candidate;
+            }
+        }
+        return new CachedInfo(article.images.size(), total, cover, article.account, avatar);
     }
 
     /** 删除某条链接的整个离线缓存目录（图片、正文 meta.json 等）；没有缓存时返回 false。 */
@@ -313,12 +338,66 @@ public final class WeChatArticleLoader {
             cleanupStaleFiles(dir, keepNames);
             throw new IOException("图片下载失败");
         }
+        String avatarFileName = downloadAvatar(dir, parsed.avatarUrl, referer, keepNames);
         cleanupStaleFiles(dir, keepNames);
         long now = System.currentTimeMillis();
-        Article article = new Article(url, title, parsed.text, now, images);
+        Article article = new Article(url, title, parsed.text, parsed.account, avatarFileName,
+                now, images);
         article.failedCount = failures;
         writeMeta(dir, article);
         return article;
+    }
+
+    /** 下载账号头像到缓存目录（失败不影响主体内容），返回本地文件名；失败返回空字符串。 */
+    private static String downloadAvatar(File dir, String avatarUrl, String referer,
+            Set<String> keepNames) {
+        if (avatarUrl == null || avatarUrl.isEmpty()) {
+            return "";
+        }
+        File temp = new File(dir, "avatar.tmp");
+        boolean downloaded = false;
+        for (int attempt = 0; attempt < DOWNLOAD_ATTEMPTS && !downloaded; attempt++) {
+            try {
+                downloadImage(avatarUrl, referer, temp);
+                downloaded = true;
+            } catch (Throwable error) {
+                Log.w(TAG, "download avatar attempt " + (attempt + 1) + " failed: "
+                        + error.getClass().getSimpleName() + ": " + error.getMessage());
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                if (attempt + 1 < DOWNLOAD_ATTEMPTS) {
+                    try {
+                        Thread.sleep(400);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        if (!downloaded) {
+            return "";
+        }
+        try {
+            String ext = detectImageExtension(temp);
+            String name = "avatar." + ext;
+            File target = new File(dir, name);
+            if (target.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                target.delete();
+            }
+            if (!temp.renameTo(target)) {
+                copyFile(temp, target);
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+            }
+            keepNames.add(name);
+            return name;
+        } catch (Throwable error) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return "";
+        }
     }
 
     // ---------- 网络 ----------
@@ -422,6 +501,8 @@ public final class WeChatArticleLoader {
             json.put("url", article.url);
             json.put("title", article.title);
             json.put("text", article.text);
+            json.put("account", article.account);
+            json.put("avatarFile", article.avatarFileName);
             json.put("fetchedAt", article.fetchedAt);
             JSONArray array = new JSONArray();
             for (Image image : article.images) {

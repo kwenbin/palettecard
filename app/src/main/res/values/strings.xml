@@ -164,6 +164,9 @@
     <string name="wechat_links_empty_body">把微信里的贴图链接粘贴到下方发送，气泡会出现在这里；点气泡即可浏览图片并离线保存。</string>
     <string name="wechat_links_example">示例链接：https://mp.weixin.qq.com/s/…</string>
     <string name="wechat_links_bubble_meta_format">点击查看贴图 · %1$s</string>
+    <string name="wechat_links_copy_desc">复制链接</string>
+    <string name="wechat_links_copied">已复制链接</string>
+    <string name="wechat_links_clip_label">微信贴图链接</string>
     <string name="wechat_links_bubble_cache_format">已离线缓存 %1$d 张图 · 共 %2$s</string>
     <string name="wechat_links_bubble_desc_format">微信贴图链接 %1$s，点击查看图片，长按删除</string>
     <string name="wechat_links_bubble_desc_cached_format">微信贴图链接 %1$s，%2$s，点击查看图片，长按删除</string>
@@ -189,6 +192,9 @@
     <string name="article_footer_hint">轻点图片全屏浏览 · 长按可存入色卡取色或保存到相册</string>
     <string name="article_text_expand">展开全文</string>
     <string name="article_text_collapse">收起</string>
+    <string name="article_open_original">原文</string>
+    <string name="article_open_original_desc">在浏览器打开原始页面</string>
+    <string name="article_open_browser_failed">没有找到可用的浏览器</string>
     <string name="article_error_title">加载失败</string>
     <string name="article_error_no_images">没有在这个链接里找到图片，可能不是贴图页面或内容已被删除。</string>
     <string name="article_error_http">链接内容无法访问，可能已被删除或需要验证。</string>

@@ -28,11 +28,17 @@ public final class WeChatHtmlParser {
         public final List<String> imageUrls;
         /** 贴图 / 文章正文的纯文本（保留换行）；没有文字时为空字符串。 */
         public final String text;
+        /** 发布账号名称（公众号 / 作者）；取不到时为空字符串。 */
+        public final String account;
+        /** 账号头像图片地址（qpic.cn / qlogo.cn）；取不到时为空字符串。 */
+        public final String avatarUrl;
 
-        Parsed(String title, List<String> imageUrls, String text) {
+        Parsed(String title, List<String> imageUrls, String text, String account, String avatarUrl) {
             this.title = title;
             this.imageUrls = imageUrls;
             this.text = text;
+            this.account = account;
+            this.avatarUrl = avatarUrl;
         }
     }
 
@@ -83,7 +89,84 @@ public final class WeChatHtmlParser {
                 }
             }
         }
-        return new Parsed(title, cleaned, truncateText(text, MAX_TEXT_LENGTH));
+        return new Parsed(title, cleaned, truncateText(text, MAX_TEXT_LENGTH),
+                extractAccountName(source), extractAvatarUrl(source));
+    }
+
+    // ---------- 来源账号与头像 ----------
+
+    /** 账号名称：优先页面脚本里的公众号昵称，其次 meta 的 og:article:author / author。 */
+    private static String extractAccountName(String source) {
+        for (String key : new String[]{"nick_name", "profile_nickname", "nickname"}) {
+            String value = extractJsStringField(source, key);
+            if (value == null) {
+                continue;
+            }
+            String account = cleanText(decodeEntities(decodeJsEscapes(value)));
+            if (!account.isEmpty() && !account.contains("action isn")) {
+                return account;
+            }
+        }
+        for (String meta : new String[]{"og:article:author", "author"}) {
+            String value = extractMetaContent(source, meta);
+            String account = cleanText(decodeEntities(decodeJsEscapes(value)));
+            if (!account.isEmpty()) {
+                return account;
+            }
+        }
+        return "";
+    }
+
+    /** 账号头像地址：优先 round_head_img（qpic），其次 hd_head_img / ori_head_img_url（qlogo）。 */
+    private static String extractAvatarUrl(String source) {
+        for (String key : new String[]{"round_head_img", "hd_head_img", "ori_head_img_url"}) {
+            String value = extractJsStringField(source, key);
+            String url = normalizeAvatarUrl(value);
+            if (url != null) {
+                return url;
+            }
+        }
+        return "";
+    }
+
+    private static String normalizeAvatarUrl(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim();
+        value = value.replace("\\x26amp;", "&")
+                .replace("\\x26", "&")
+                .replace("\\/", "/")
+                .replace("&amp;", "&")
+                .replace("&#38;", "&")
+                .replace("&#x26;", "&")
+                .replace("\\u0026", "&");
+        if (value.startsWith("//")) {
+            value = "https:" + value;
+        }
+        int cut = value.length();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '"' || c == '\'' || c == '<' || c == '>' || c == ')' || Character.isWhitespace(c)) {
+                cut = i;
+                break;
+            }
+        }
+        value = value.substring(0, cut);
+        if (value.startsWith("http://")) {
+            value = "https://" + value.substring("http://".length());
+        }
+        if (!value.startsWith("https://")) {
+            return null;
+        }
+        String host = hostOf(value);
+        if (host == null) {
+            return null;
+        }
+        String hostLower = host.toLowerCase(Locale.US);
+        boolean allowed = hostLower.equals("qpic.cn") || hostLower.endsWith(".qpic.cn")
+                || hostLower.equals("qlogo.cn") || hostLower.endsWith(".qlogo.cn");
+        return allowed ? value : null;
     }
 
     private static String truncateText(String text, int maxLength) {

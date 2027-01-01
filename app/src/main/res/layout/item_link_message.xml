@@ -46,7 +46,7 @@
 
         <LinearLayout
             android:id="@+id/bubble"
-            android:layout_width="wrap_content"
+            android:layout_width="252dp"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_bubble_sent"
             android:clickable="true"
@@ -60,15 +60,30 @@
             android:paddingRight="14dp"
             android:paddingBottom="11dp">
 
+            <!-- 链接只显示一行，超出用省略号 -->
             <TextView
                 android:id="@+id/linkUrl"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:includeFontPadding="false"
-                android:lineSpacingMultiplier="1.25"
-                android:maxWidth="236dp"
+                android:maxLines="1"
                 android:textColor="@color/on_ink"
                 android:textSize="13sp" />
+
+            <!-- 来源账号名称（下载解析后显示） -->
+            <TextView
+                android:id="@+id/linkAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.02"
+                android:maxLines="1"
+                android:textColor="@color/white_70"
+                android:textSize="10.5sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/linkCacheRow"
@@ -97,37 +112,63 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
+                    android:ellipsize="end"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.02"
-                    android:maxWidth="216dp"
+                    android:maxLines="1"
+                    android:maxWidth="180dp"
                     android:textColor="@color/white_80"
                     android:textSize="10.5sp" />
             </LinearLayout>
 
+            <!-- 底部：左侧时间信息，右下角复制链接按钮 -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="7dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tool_article"
-                    android:tint="@color/white_70" />
-
-                <TextView
-                    android:id="@+id/linkMeta"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="0.02"
-                    android:textColor="@color/white_70"
-                    android:textSize="10.5sp" />
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tool_article"
+                        android:tint="@color/white_70" />
+
+                    <TextView
+                        android:id="@+id/linkMeta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.02"
+                        android:maxLines="1"
+                        android:textColor="@color/white_70"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/copyLinkButton"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_bubble_copy"
+                    android:clickable="true"
+                    android:contentDescription="@string/wechat_links_copy_desc"
+                    android:focusable="true"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_copy"
+                    android:tint="@color/white_80" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

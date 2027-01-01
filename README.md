@@ -11,6 +11,23 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 > 画面里的示例插画是本项目用图像生成模型制作的原创插画
 > （原图见 `tools/sample_illustration_source.jpg`），不是下载的照片。
 
+## 0.3.6 改动
+
+- **贴图浏览气泡改进**：
+  - 链接只显示一行，超出部分用省略号；气泡右下角新增复制按钮，一键复制完整链接并提示“已复制链接”
+  - 气泡内新增来源账号名称（下载解析后显示）；配合首图缩略图能直接看出链接来源
+  - 从贴图页或外部 VIEW 返回贴图浏览时，自动同步聊天记录并刷新缩略图与缓存信息
+- **贴图页来源信息与打开原文**：
+  - 解析发布账号名称（`nick_name` / `nickname`，回退 `og:article:author` / `author`）与头像地址（`round_head_img` 等），
+    头像下载为缓存目录中的 `avatar.*`，元数据写入 `account` 与 `avatarFile`
+  - 贴图页信息卡片显示账号头像与账号名称，离线缓存打开时也能看到
+  - 顶部新增“原文”按钮，调用系统默认浏览器打开原始微信页面
+- **长正文阅读修复与增强**：
+  - 修复正文很长时展开后“收起”按钮被顶出屏幕、无法收起的问题：展开后的正文区域限制最大高度（200dp）并在内部滚动，
+    “展开全文 / 收起”按钮始终可见可点
+  - 正文支持长按选择文本并呼出系统自带的“复制 / 分享 / 全选”菜单
+- 版本号 `0.3.6`（versionCode 13）
+
 ## 0.3.5 改动
 
 - **删除贴图链接时一并清理离线缓存**：
@@ -160,15 +177,16 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 | --- | --- | --- |
 | ![设置-圆角方形](docs/screenshots/09-settings-rounded.png) | ![长按取色](docs/screenshots/07-result-picker-picked.png) | ![12张结果](docs/screenshots/12-result-many.png) |
 
-| 贴图浏览 · 空状态 | 贴图浏览 · 聊天气泡（示例链接 + 占位缩略图） |
+| 贴图浏览 · 空状态 | 贴图浏览 · 聊天气泡（示例链接 + 单行省略 + 复制按钮） |
 | --- | --- |
 | ![贴图浏览-空](docs/screenshots/17-wechat-chat-empty.png) | ![贴图浏览-气泡](docs/screenshots/13-wechat-chat.png) |
 
 > 截图来自 Android 14（API 34）模拟器，1080×2400 @ 420dpi，由 `adb exec-out screencap` 直接截取。
 > 12 张照片的测试图是构建时生成的纯色色块图，仅用于验证“单次 9 张 + 继续添加”；
 > 贴图浏览聊天截图使用的是示例占位链接（`EXAMPLE_LINK_0001` / `EXAMPLE_LINK_0002`），不代表真实文章，
-> 气泡左侧为未缓存时的通用占位缩略图；缓存后会换成第一张图缩略图，并显示“已离线缓存 N 张图 · 共 X.X MB”。
-> 贴图页、正文阅读、全屏查看、图片操作与存入结果等含第三方贴图照片的截图未包含在本仓库中。
+> 链接单行显示超出省略、右下角为复制按钮，左侧为未缓存时的通用占位缩略图；缓存后会换成第一张图缩略图、
+> 显示来源账号名称，并出现“已离线缓存 N 张图 · 共 X.X MB”。
+> 贴图页（含来源账号头像/名称）、正文阅读、全屏查看、图片操作与存入结果等含第三方内容的截图未包含在本仓库中。
 
 ## 0.2.2 改动
 
@@ -252,13 +270,13 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览使用），不申请相册�
 已编译的 APK：
 
 ```text
-dist/PaletteCard-0.3.5-debug.apk
+dist/PaletteCard-0.3.6-debug.apk
 ```
 
 传到 Android 10+ 手机安装即可（debug 包，安装时可能提示“未知来源”）。也可以：
 
 ```bash
-adb install -r dist/PaletteCard-0.3.5-debug.apk
+adb install -r dist/PaletteCard-0.3.6-debug.apk
 ```
 
 > 当前 APK 使用 Android 默认 debug 签名，适合自用和测试。上架应用商店需要换成
@@ -300,13 +318,15 @@ adb install -r dist/PaletteCard-0.3.5-debug.apk
    - 轻点方案里的色块复制；底部“保存色卡 / 分享”导出当前方案图。
    - 选择纯黑或纯白时，明度阶梯以外的方案会变灰并显示不支持，不能保存/分享；
 8. 工具箱第 3 格“贴图浏览”：底部粘贴微信贴图链接（`https://mp.weixin.qq.com/s/…`）发送，
-   聊天区出现可点击气泡，左侧方形缩略图在未缓存时显示通用占位；点气泡进入贴图页（首次联网下载并缓存，之后离线可看）；
-   下载完成后返回列表，缩略图会自动换成第一张图片，气泡里显示“已离线缓存 N 张图 · 共 X.X MB”；
+   聊天区出现可点击气泡：链接只显示一行（超出用省略号），左侧方形缩略图在未缓存时显示通用占位，
+   右下角复制按钮可一键复制完整链接；点气泡进入贴图页（首次联网下载并缓存，之后离线可看）；
+   下载完成后返回列表，缩略图会自动换成第一张图片，气泡里显示来源账号名称与“已离线缓存 N 张图 · 共 X.X MB”；
    长按气泡可删除记录，并同时删除这条链接的离线图片与正文文字；
-9. 贴图页：标题与图片张数下方显示这一帖的正文文字（没有文字则不显示）；正文较长时默认折叠 4 行，
-   点“展开全文”阅读完整文字，点“收起”恢复折叠；轻点图片全屏查看（左右滑动、双击/双指缩放）；
-   长按图片或点右上角按钮，选择“存入主色取色”（回到色卡取色时自动出现在列表，不覆盖旧照片）
-   或“保存到相册”（按原格式保存到 `Pictures/拾色卡`）；
+9. 贴图页：顶部显示来源账号头像与账号名称，右上角“原文”按钮可调用系统默认浏览器打开原始页面；
+   标题与图片张数下方显示这一帖的正文文字（没有文字则不显示），长按正文可选中文字并使用系统“复制 / 分享 / 全选”菜单；
+   正文较长时默认折叠 4 行，点“展开全文”阅读完整文字（展开区域限高并在内部滚动），点“收起”恢复折叠；
+   轻点图片全屏查看（左右滑动、双击/双指缩放）；长按图片或点右上角按钮，
+   选择“存入主色取色”（回到色卡取色时自动出现在列表，不覆盖旧照片）或“保存到相册”（按原格式保存到 `Pictures/拾色卡`）；
 10. 在微信里点“在浏览器打开 / 其他应用打开”或分享链接后选择“拾色卡”，
     可直接进入贴图页并把链接记入贴图浏览记录（同一链接不会重复记录）。
 
@@ -405,12 +425,13 @@ app/src/main/
     MainActivity.java       多选照片、本地持久化与恢复、主页/结果页切换、ViewPager2、保存分享
     PhotosStore.java        已添加照片的私有目录存储（SHA-256 去重、临时文件与孤儿文件清理）
     ToolboxActivity.java    工具箱 9 宫格页：色卡取色、配色方案、贴图浏览 + 6 个预留扩展格
-    WeChatLinksActivity.java 贴图浏览：聊天式链接管理（发送、持久化、气泡首图缩略图与离线缓存信息、长按删除并清理缓存）
-    ArticleActivity.java    微信贴图页：离线缓存优先、联网抓取、图片网格、正文折叠/展开、刷新/重试、接收外部链接与分享
+    WeChatLinksActivity.java 贴图浏览：聊天式链接管理（发送、持久化、气泡首图缩略图与离线缓存信息、复制链接、长按删除并清理缓存）
+    ArticleActivity.java    微信贴图页：离线缓存优先、联网抓取、来源账号/头像与原文按钮、图片网格、正文折叠/展开与选择、刷新/重试
     ArticleViewerActivity.java 贴图全屏查看（ViewPager2 滑动 + 缩放）
     ZoomImageView.java      全屏查看的双指/双击缩放与拖动
-    WeChatArticleLoader.java 文章抓取、图片下载（失败自动重试）、正文与 meta.json、缓存摘要与缓存目录删除
-    WeChatHtmlParser.java   纯 Java HTML 解析（图片：picture_page_info_list / js_content；正文：content_noencode / js_content / og:description）
+    MaxHeightScrollView.java 限高可滚动容器（长正文展开后内部滚动，保证“收起”按钮可见）
+    WeChatArticleLoader.java 文章抓取、图片与头像下载（失败自动重试）、正文与 meta.json、缓存摘要与缓存目录删除
+    WeChatHtmlParser.java   纯 Java HTML 解析（图片：picture_page_info_list / js_content；正文：content_noencode / js_content / og:description；来源：账号名 / 头像地址）
     WeChatUrl.java          微信贴图链接识别、规范化与缓存 key
     WeChatLinkStore.java    贴图浏览聊天记录的持久化
     WeChatImageActions.java 图片操作弹窗：存入主色取色 / 保存到相册 / 删除确认
@@ -445,8 +466,8 @@ app/src/main/
     layout/item_add_tile.xml       末尾“添加”位置
     layout/item_tool_placeholder.xml 工具箱“敬请期待”占位格
     layout/activity_wechat_links.xml 贴图浏览（聊天式输入框 + 气泡列表 + 空状态）
-    layout/item_link_message.xml   贴图浏览气泡（左侧方形缩略图 + 链接 + 离线缓存信息）
-    layout/activity_article.xml    微信贴图页（信息卡片含可展开正文 + 两列图片网格 + 加载/错误态）
+    layout/item_link_message.xml   贴图浏览气泡（左侧方形缩略图 + 单行链接 + 来源账号 + 离线缓存信息 + 复制按钮）
+    layout/activity_article.xml    微信贴图页（信息卡片含来源账号/头像、原文按钮、限高可滚动正文 + 两列图片网格 + 加载/错误态）
     layout/activity_article_viewer.xml 贴图全屏查看（深色浮层）
     layout/dialog_image_actions.xml 图片操作弹窗
     layout/dialog_confirm.xml      确认删除弹窗
@@ -464,18 +485,30 @@ tools/
 docs/card-preview.jpg             导出色卡预览（圆形，模拟器实际导出）
 docs/card-preview-rounded.jpg     导出色卡预览（小圆角方形，模拟器实际导出）
 docs/scheme-preview.jpg           导出配色方案预览（模拟器实际导出）
-docs/screenshots/                 0.3.4 / 0.3.5 界面截图
+docs/screenshots/                 0.3.4 – 0.3.6 界面截图
 ```
 
 ## 已验证 / 未验证
 
-已验证（0.3.5，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
+已验证（0.3.6，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
 
-- `assembleDebug` 成功，生成约 8.2 MB 的 APK；`lintDebug` 通过（0 error，93 warnings，均为资源/布局建议类提示）
+- `assembleDebug` 成功，生成约 8.2 MB 的 APK；`lintDebug` 通过（0 error，98 warnings，均为资源/布局建议类提示）
 - 界面截图见 `docs/screenshots/`：主页（3 种状态）、工具箱（色卡取色 / 配色方案 / 贴图浏览 + 6 个预留格）、
   配色方案页、HSV 选择器、结果页（色卡 / 取色）、设置页、贴图浏览（空状态 / 气泡）；
   贴图页（正文折叠 / 展开全文 / 短文本）、全屏查看、图片操作、存入后的结果页等含第三方贴图照片的截图
-  未包含在本仓库中（功能本身已在 0.3.4 验证，记录见下方）
+  未包含在本仓库中（功能本身已在 0.3.4–0.3.6 验证，记录见下方）
+- 0.3.6 验证：
+  - 贴图浏览示例占位链接气泡：链接单行显示、超出部分显示省略号；右下角复制按钮点击后提示“已复制链接”，
+    粘贴到输入框得到完整链接；未缓存时左侧显示通用占位缩略图
+  - 一篇长文本图片贴（为不公开他人内容，标题、链接与账号名不在此列出）：解析到 10 张图片、26 行正文（665 字）与来源账号名称，
+    头像下载为缓存目录中的 `avatar.png`（114,013 字节）；缓存合计约 6.0 MB
+  - 贴图页顶部显示账号头像、账号名称与“原文”按钮，点“原文”由 Chrome（`com.android.chrome`）打开原页面；
+    贴图浏览气泡同时显示来源账号名称、首图缩略图、“已离线缓存 10 张图 · 共 6.0 MB”，URL 单行省略并带复制按钮
+  - 长正文点击“展开全文”后，正文区域高度固定为约 200dp（实测 525 px）并在内部滚动，“收起”按钮始终在屏幕内可点；
+    点击“收起”后恢复 4 行折叠（正文区域回到 271 px）
+  - 长按正文可选中文字并呼出系统菜单“复制 / 分享 / 全选”
+  - 外部 VIEW 打开长文链接时会把记录写入聊天列表，返回贴图浏览后自动重新加载并显示新气泡
+  - 新版 `13-wechat-chat.png` 截图已更新为示例占位链接 + 单行省略 + 复制按钮 + 占位缩略图（不含真实链接与第三方内容）
 - 0.3.5 验证：
   - 贴图浏览发送示例占位链接 `https://mp.weixin.qq.com/s/EXAMPLE_LINK_0001`：未缓存时气泡左侧显示通用图片占位，
     气泡内不显示缓存信息条；长按弹出“删除这条贴图链接？”与“会从贴图浏览的聊天记录里移除这条记录；这条链接还没有离线缓存。”
@@ -553,7 +586,7 @@ docs/screenshots/                 0.3.4 / 0.3.5 界面截图
   保存/分享变淡并拦截提示，明度阶梯仍可用；接近白色的色块会带一圈极淡描边
 - 导出效果见 `docs/card-preview.jpg`、`docs/scheme-preview.jpg`
 - APK manifest 权限：`android.permission.INTERNET`（仅贴图浏览联网）与 AndroidX 自动生成的
-  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.5`（versionCode 12）
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.6`（versionCode 13）
 
 尚未验证：
 
@@ -578,8 +611,10 @@ docs/screenshots/                 0.3.4 / 0.3.5 界面截图
   调节饱和度和明度来得到颜色。
 - 取色页每张图片的取色预览只保存在当前内存会话，杀进程重开后重置。
 - 取色页卡片只有在图片 1x 未放大时才能左右滑动切换；放大后需要先缩回 1x。
-- 贴图浏览：普通图文（`js_content` + `<img data-src>`；正文取 `js_content` 纯文本）解析路径只做了代码与结构走查，
-  未用真实普通图文链接在设备上实测；本次真实验证的是图片贴（`picture_page_info_list`，正文来自 `content_noencode`）
+- 贴图浏览：普通图文（`js_content` + `<img data-src>`；正文取 `js_content` 纯文本；账号/头像回退规则）解析路径只做了代码与结构走查，
+  未用真实普通图文链接在设备上实测；本次真实验证的是图片贴（`picture_page_info_list`，正文来自 `content_noencode`）；
+  旧版本缓存的 `meta.json` 没有 `account` / `avatarFile` 字段，升级后需点右上角刷新才会显示账号与头像
+- 正文展开限高 200dp 与长按选择菜单在 1080×2400 @420dpi 模拟器上实测；其他分辨率/小屏下的可用高度未逐项验证
 - 模拟器蜂窝（HSPA）网络下，大图 HTTPS 下载偶发 `SSLProtocolException: DECRYPTION_FAILED_OR_BAD_RECORD_MAC`
   （同一地址在宿主与模拟器 Wi‑Fi 下均正常下载，属模拟器蜂窝链路问题）；此时页面显示“共 N 张图片 · M 张下载失败，可刷新重试”，
   点刷新可补齐。App 已对单张图片失败自动重试一次

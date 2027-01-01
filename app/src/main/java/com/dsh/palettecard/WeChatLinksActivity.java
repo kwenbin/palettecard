@@ -1,6 +1,8 @@
 package com.dsh.palettecard;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.Bundle;
@@ -72,10 +74,35 @@ public class WeChatLinksActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (adapter != null && !links.isEmpty()) {
-            // 从贴图页返回后刷新：离线缓存摘要与首图缩略图可能已经更新
+        if (adapter == null) {
+            return;
+        }
+        // 从贴图页 / 外部 VIEW 返回后：聊天记录可能新增，离线缓存摘要与首图也可能已更新
+        List<WeChatLinkStore.Link> latest = WeChatLinkStore.load(this);
+        if (!sameLinks(latest, links)) {
+            links.clear();
+            links.addAll(latest);
+            adapter.notifyDataSetChanged();
+            updateEmptyState();
+            scrollToBottom();
+        } else if (!links.isEmpty()) {
             adapter.notifyDataSetChanged();
         }
+    }
+
+    private static boolean sameLinks(List<WeChatLinkStore.Link> first,
+            List<WeChatLinkStore.Link> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            WeChatLinkStore.Link a = first.get(i);
+            WeChatLinkStore.Link b = second.get(i);
+            if (!a.url.equals(b.url) || a.time != b.time) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void applySystemBars() {
@@ -200,6 +227,19 @@ public class WeChatLinksActivity extends Activity {
         return String.format(Locale.US, "%.1f MB", Math.max(0L, bytes) / (1024.0 * 1024.0));
     }
 
+    /** 一键复制链接到系统剪贴板。 */
+    private void copyLink(String url) {
+        if (url == null) {
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(
+                    getString(R.string.wechat_links_clip_label), url));
+            showHint(R.string.wechat_links_copied);
+        }
+    }
+
     private void showHint(int messageRes) {
         showHint(getString(messageRes));
     }
@@ -304,6 +344,14 @@ public class WeChatLinksActivity extends Activity {
             holder.url.setText(link.url);
             holder.meta.setText(getString(
                     R.string.wechat_links_bubble_meta_format, formatTime(link.time)));
+            String account = cachedInfo.account == null ? "" : cachedInfo.account.trim();
+            if (account.isEmpty()) {
+                holder.account.setVisibility(View.GONE);
+                holder.account.setText("");
+            } else {
+                holder.account.setVisibility(View.VISIBLE);
+                holder.account.setText(account);
+            }
             if (!cachedInfo.isEmpty()) {
                 String cacheLine = getString(R.string.wechat_links_bubble_cache_format,
                         cachedInfo.imageCount, formatMegabytes(cachedInfo.totalBytes));
@@ -318,6 +366,7 @@ public class WeChatLinksActivity extends Activity {
                         getString(R.string.wechat_links_bubble_desc_format, link.url));
             }
             bindThumb(holder, link.url, cachedInfo.coverFile);
+            holder.copyButton.setOnClickListener(view -> copyLink(link.url));
             holder.bubble.setOnClickListener(view -> {
                 int pos = holder.getBindingAdapterPosition();
                 if (pos < 0 || pos >= links.size()) {
@@ -366,9 +415,11 @@ public class WeChatLinksActivity extends Activity {
     private static final class LinkHolder extends RecyclerView.ViewHolder {
         final View bubble;
         final TextView url;
+        final TextView account;
         final TextView meta;
         final View cacheRow;
         final TextView cacheText;
+        final ImageView copyButton;
         final ImageView thumb;
         final ImageView thumbPlaceholder;
 
@@ -376,9 +427,11 @@ public class WeChatLinksActivity extends Activity {
             super(itemView);
             bubble = itemView.findViewById(R.id.bubble);
             url = itemView.findViewById(R.id.linkUrl);
+            account = itemView.findViewById(R.id.linkAccount);
             meta = itemView.findViewById(R.id.linkMeta);
             cacheRow = itemView.findViewById(R.id.linkCacheRow);
             cacheText = itemView.findViewById(R.id.linkCache);
+            copyButton = itemView.findViewById(R.id.copyLinkButton);
             thumb = itemView.findViewById(R.id.linkThumb);
             thumbPlaceholder = itemView.findViewById(R.id.linkThumbPlaceholder);
         }

@@ -1,10 +1,12 @@
 package com.dsh.palettecard;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -57,9 +59,14 @@ public class ArticleActivity extends Activity {
     private LruCache<String, Bitmap> thumbCache;
     private ArticleAdapter adapter;
     private ImageView refreshButton;
+    private TextView openOriginalButton;
+    private ImageView articleAvatar;
+    private ImageView articleIcon;
+    private TextView articleAccount;
     private TextView articleName;
     private TextView articleMeta;
     private View articleTextDivider;
+    private MaxHeightScrollView articleTextScroll;
     private TextView articleText;
     private View articleTextToggle;
     private TextView articleTextToggleLabel;
@@ -121,9 +128,14 @@ public class ArticleActivity extends Activity {
 
     private void bindViews() {
         refreshButton = findViewById(R.id.refreshButton);
+        openOriginalButton = findViewById(R.id.openOriginalButton);
+        articleAvatar = findViewById(R.id.articleAvatar);
+        articleIcon = findViewById(R.id.articleIcon);
+        articleAccount = findViewById(R.id.articleAccount);
         articleName = findViewById(R.id.articleName);
         articleMeta = findViewById(R.id.articleMeta);
         articleTextDivider = findViewById(R.id.articleTextDivider);
+        articleTextScroll = findViewById(R.id.articleTextScroll);
         articleText = findViewById(R.id.articleText);
         articleTextToggle = findViewById(R.id.articleTextToggle);
         articleTextToggleLabel = findViewById(R.id.articleTextToggleLabel);
@@ -141,6 +153,8 @@ public class ArticleActivity extends Activity {
 
     private void configureViews() {
         findViewById(R.id.backButton).setOnClickListener(view -> finish());
+        openOriginalButton.setOnClickListener(view -> openOriginalInBrowser());
+        articleTextScroll.setMaxHeight(dp(200));
         refreshButton.setOnClickListener(view -> {
             if (url != null && !loading) {
                 loadArticle(true);
@@ -302,8 +316,10 @@ public class ArticleActivity extends Activity {
 
     private void showArticle(WeChatArticleLoader.Article article, boolean fromCache) {
         currentArticle = article;
+        openOriginalButton.setVisibility(View.VISIBLE);
         articleName.setText(article.title);
         articleMeta.setText(metaText(article, fromCache));
+        bindAccount(article);
         bindArticleText(article.text);
         imageFiles.clear();
         for (WeChatArticleLoader.Image image : article.images) {
@@ -314,6 +330,79 @@ public class ArticleActivity extends Activity {
         showState(STATE_GRID);
     }
 
+    /** 绑定来源账号名称与头像；没有来源信息时隐藏账号行，图标恢复为通用贴图图标。 */
+    private void bindAccount(WeChatArticleLoader.Article article) {
+        articleAvatar.setTag(null);
+        String account = article == null || article.account == null ? "" : article.account.trim();
+        if (account.isEmpty()) {
+            articleAccount.setVisibility(View.GONE);
+            articleAccount.setText("");
+        } else {
+            articleAccount.setVisibility(View.VISIBLE);
+            articleAccount.setText(account);
+        }
+        File avatar = null;
+        if (url != null && article != null && article.avatarFileName != null
+                && !article.avatarFileName.isEmpty()) {
+            File candidate = new File(WeChatArticleLoader.articleDir(this, url),
+                    article.avatarFileName);
+            if (candidate.isFile()) {
+                avatar = candidate;
+            }
+        }
+        if (avatar == null) {
+            articleAvatar.setImageDrawable(null);
+            articleAvatar.setVisibility(View.GONE);
+            articleIcon.setVisibility(View.VISIBLE);
+            return;
+        }
+        articleIcon.setVisibility(View.GONE);
+        articleAvatar.setVisibility(View.VISIBLE);
+        final String key = avatar.getAbsolutePath() + "|" + avatar.lastModified()
+                + "|" + avatar.length();
+        articleAvatar.setTag(key);
+        Bitmap cached = thumbCache.get(key);
+        if (cached != null) {
+            articleAvatar.setImageBitmap(cached);
+            return;
+        }
+        articleAvatar.setImageDrawable(null);
+        final File file = avatar;
+        thumbExecutor.execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                bitmap = ImageLoader.decodeFile(file, 160).bitmap;
+            } catch (Throwable ignored) {
+                // 解码失败保持通用图标
+            }
+            if (bitmap != null) {
+                thumbCache.put(key, bitmap);
+            }
+            final Bitmap result = bitmap;
+            mainHandler.post(() -> {
+                if (result == null || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (key.equals(articleAvatar.getTag())) {
+                    articleAvatar.setImageBitmap(result);
+                }
+            });
+        });
+    }
+
+    private void openOriginalInBrowser() {
+        if (url == null) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(intent);
+        } catch (ActivityNotFoundException error) {
+            showHint(R.string.article_open_browser_failed);
+        }
+    }
+
     /** 绑定贴图正文文字：没有文字时隐藏正文区；文字较多时默认折叠 4 行并提供展开 / 收起。 */
     private void bindArticleText(String rawText) {
         String text = rawText == null ? "" : rawText.trim();
@@ -321,7 +410,7 @@ public class ArticleActivity extends Activity {
         if (text.isEmpty()) {
             articleTextCollapsible = false;
             articleTextDivider.setVisibility(View.GONE);
-            articleText.setVisibility(View.GONE);
+            articleTextScroll.setVisibility(View.GONE);
             articleText.setText("");
             articleTextToggle.setVisibility(View.GONE);
             articleTextToggleIcon.animate().cancel();
@@ -331,7 +420,7 @@ public class ArticleActivity extends Activity {
         articleTextCollapsible = countLines(text) > TEXT_COLLAPSED_LINES
                 || text.length() > TEXT_COLLAPSE_CHARS;
         articleTextDivider.setVisibility(View.VISIBLE);
-        articleText.setVisibility(View.VISIBLE);
+        articleTextScroll.setVisibility(View.VISIBLE);
         articleText.setText(text);
         articleTextToggle.setVisibility(articleTextCollapsible ? View.VISIBLE : View.GONE);
         applyArticleTextState(false);
@@ -376,6 +465,7 @@ public class ArticleActivity extends Activity {
             articleText.setEllipsize(TextUtils.TruncateAt.END);
             articleText.setMaxLines(TEXT_COLLAPSED_LINES);
         }
+        articleTextScroll.scrollTo(0, 0);
         if (!articleTextCollapsible) {
             return;
         }
@@ -431,6 +521,7 @@ public class ArticleActivity extends Activity {
         showErrorState(getString(R.string.article_error_title), body, true);
         articleName.setText(R.string.article_top_title);
         articleMeta.setText(R.string.article_meta_failed);
+        bindAccount(null);
         bindArticleText("");
     }
 
@@ -442,6 +533,8 @@ public class ArticleActivity extends Activity {
         articleName.setText(R.string.article_top_title);
         articleMeta.setText(R.string.article_meta_invalid);
         refreshButton.setAlpha(0.4f);
+        openOriginalButton.setVisibility(View.GONE);
+        bindAccount(null);
         bindArticleText("");
     }
 
