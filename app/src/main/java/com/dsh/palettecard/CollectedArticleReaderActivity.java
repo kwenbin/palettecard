@@ -1,11 +1,18 @@
 package com.dsh.palettecard;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
@@ -14,25 +21,43 @@ import android.os.Looper;
 import android.text.Html;
 import android.util.LruCache;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
+
+import org.json.JSONObject;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -58,6 +83,13 @@ public class CollectedArticleReaderActivity extends Activity {
     private static final int VT_VIDEO = 7;
     private static final int VT_LIVE = 8;
     private static final int VT_HR = 9;
+    private static final int VT_TABLE = 10;
+
+    private static final String BASE_URL = "https://article.local/";
+    private static final String PREFS_NAME = "palette_card";
+    private static final String KEY_READER_MODE = "reader_mode";
+    private static final String MODE_WEB = "web";
+    private static final String MODE_NATIVE = "native";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
@@ -68,6 +100,9 @@ public class CollectedArticleReaderActivity extends Activity {
     private ReaderAdapter adapter;
     private ImageView refreshButton;
     private TextView openOriginalButton;
+    private TextView readerOverline;
+    private TextView modeToggle;
+    private WebView readerWebView;
     private RecyclerView readerList;
     private View loadingState;
     private TextView loadingText;
@@ -79,6 +114,8 @@ public class CollectedArticleReaderActivity extends Activity {
 
     private String url;
     private CollectedArticleLoader.CollectedArticle currentArticle;
+    private String readerMode = MODE_WEB;
+    private boolean showingWeb;
     private boolean loading;
     private int requestSerial;
     private int hintToken;
@@ -87,6 +124,7 @@ public class CollectedArticleReaderActivity extends Activity {
     private MediaPlayer mediaPlayer;
     private final Handler audioHandler = new Handler(Looper.getMainLooper());
     private int audioAdapterPos = -1;
+    private String activeAudioFile = "";
     private boolean audioPlaying;
     private boolean audioPreparing;
     private int audioPositionMs;
@@ -130,6 +168,9 @@ public class CollectedArticleReaderActivity extends Activity {
                 return Math.max(1, value.getByteCount() / 1024);
             }
         };
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String savedMode = prefs.getString(KEY_READER_MODE, MODE_WEB);
+        readerMode = MODE_NATIVE.equals(savedMode) ? MODE_NATIVE : MODE_WEB;
         bindViews();
         configureViews();
         url = WeChatUrl.normalize(getIntent().getStringExtra(EXTRA_URL));
@@ -155,6 +196,9 @@ public class CollectedArticleReaderActivity extends Activity {
     private void bindViews() {
         refreshButton = findViewById(R.id.refreshButton);
         openOriginalButton = findViewById(R.id.openOriginalButton);
+        readerOverline = findViewById(R.id.readerOverline);
+        modeToggle = findViewById(R.id.modeToggle);
+        readerWebView = findViewById(R.id.readerWebView);
         readerList = findViewById(R.id.readerList);
         loadingState = findViewById(R.id.loadingState);
         loadingText = findViewById(R.id.loadingText);
@@ -168,6 +212,8 @@ public class CollectedArticleReaderActivity extends Activity {
     private void configureViews() {
         findViewById(R.id.backButton).setOnClickListener(view -> finish());
         openOriginalButton.setOnClickListener(view -> openOriginalInBrowser());
+        modeToggle.setOnClickListener(view -> toggleReaderMode());
+        configureWebView();
         refreshButton.setOnClickListener(view -> {
             if (url != null && !loading) {
                 loadArticle(true);
@@ -265,22 +311,356 @@ public class CollectedArticleReaderActivity extends Activity {
 
     private void showArticle(CollectedArticleLoader.CollectedArticle article) {
         stopAudio();
+        pauseWebMedia();
         currentArticle = article;
         if (url != null) {
             CollectedArticleStore.addOrUpdate(getApplicationContext(), url,
                     article.title, article.account);
         }
-        blocks.clear();
-        blocks.addAll(article.blocks);
-        adapter.setArticle(article);
         showState(STATE_CONTENT);
-        readerList.scrollToPosition(0);
+        applyReaderMode(false);
     }
 
     private void showState(int state) {
         loadingState.setVisibility(state == STATE_LOADING ? View.VISIBLE : View.GONE);
         errorState.setVisibility(state == STATE_ERROR ? View.VISIBLE : View.GONE);
-        readerList.setVisibility(state == STATE_CONTENT ? View.VISIBLE : View.GONE);
+        if (state != STATE_CONTENT) {
+            readerList.setVisibility(View.GONE);
+            readerWebView.setVisibility(View.GONE);
+            readerOverline.setText(R.string.reader_overline_plain);
+            modeToggle.setAlpha(0.45f);
+        }
+    }
+
+    // ---------- 原版排版（WebView 离线快照）/ 精简阅读（原生块）----------
+
+    private void toggleReaderMode() {
+        if (currentArticle == null || loading) {
+            return;
+        }
+        stopAudio();
+        pauseWebMedia();
+        String target = showingWeb ? MODE_NATIVE : MODE_WEB;
+        readerMode = target;
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putString(KEY_READER_MODE, target).apply();
+        applyReaderMode(true);
+    }
+
+    private boolean snapshotAvailable(CollectedArticleLoader.CollectedArticle article) {
+        return article != null && article.htmlFile != null && !article.htmlFile.isEmpty()
+                && localFile(article.htmlFile) != null;
+    }
+
+    private void applyReaderMode(boolean userSwitch) {
+        if (currentArticle == null) {
+            return;
+        }
+        boolean wantWeb = MODE_WEB.equals(readerMode);
+        boolean webAvailable = snapshotAvailable(currentArticle);
+        if (wantWeb && !webAvailable && userSwitch) {
+            showHint(R.string.reader_snapshot_missing);
+        }
+        boolean useWeb = wantWeb && webAvailable;
+        if (useWeb) {
+            if (showWebSnapshot(currentArticle)) {
+                showingWeb = true;
+                readerList.setVisibility(View.GONE);
+                readerWebView.setVisibility(View.VISIBLE);
+            } else {
+                useWeb = false;
+            }
+        }
+        if (!useWeb) {
+            pauseWebMedia();
+            showingWeb = false;
+            readerWebView.setVisibility(View.GONE);
+            readerList.setVisibility(View.VISIBLE);
+            blocks.clear();
+            blocks.addAll(currentArticle.blocks);
+            adapter.setArticle(currentArticle);
+            readerList.scrollToPosition(0);
+        }
+        updateModeBar(useWeb);
+    }
+
+    private void updateModeBar(boolean useWeb) {
+        readerOverline.setText(useWeb ? R.string.reader_overline_web : R.string.reader_overline_native);
+        modeToggle.setText(useWeb ? R.string.reader_mode_to_native : R.string.reader_mode_to_web);
+        modeToggle.setContentDescription(getString(useWeb
+                ? R.string.reader_mode_to_native_desc : R.string.reader_mode_to_web_desc));
+        modeToggle.setAlpha(1f);
+    }
+
+    private boolean showWebSnapshot(CollectedArticleLoader.CollectedArticle article) {
+        if (readerWebView == null) {
+            return false;
+        }
+        File htmlFile = localFile(article.htmlFile);
+        if (htmlFile == null) {
+            return false;
+        }
+        String html = readTextFile(htmlFile);
+        if (html == null || html.isEmpty()) {
+            return false;
+        }
+        stopAudio();
+        readerWebView.onResume();
+        readerWebView.loadDataWithBaseURL(BASE_URL, html, "text/html", "utf-8", null);
+        return true;
+    }
+
+    private void pauseWebMedia() {
+        if (readerWebView != null) {
+            try {
+                readerWebView.evaluateJavascript(
+                        "window.__pauseMedia && window.__pauseMedia();", null);
+            } catch (Throwable ignored) {
+                // WebView 尚未初始化时忽略
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureWebView() {
+        WebSettings settings = readerWebView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(false);
+        settings.setDatabaseEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        settings.setDefaultTextEncodingName("utf-8");
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        readerWebView.setBackgroundColor(getColor(R.color.background));
+        readerWebView.setLongClickable(true);
+        readerWebView.setVerticalScrollBarEnabled(false);
+        readerWebView.setHorizontalScrollBarEnabled(false);
+        readerWebView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        readerWebView.addJavascriptInterface(new ReaderJsBridge(), "PaletteReader");
+        readerWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view,
+                    WebResourceRequest request) {
+                return interceptLocalRequest(request == null ? null : request.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request == null ? null : request.getUrl();
+                if (uri == null) {
+                    return true;
+                }
+                if ("article.local".equals(uri.getHost())) {
+                    return false;
+                }
+                String scheme = uri.getScheme();
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                    openExternalUrl(uri.toString());
+                }
+                return true;
+            }
+        });
+    }
+
+    private WebResourceResponse interceptLocalRequest(Uri uri) {
+        if (uri == null) {
+            return emptyResponse();
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+        if (!"http".equals(scheme) && !"https".equals(scheme)) {
+            // data: / about: / blob: 等交给 WebView 自己处理（loadDataWithBaseURL 的主文档就是 data:）
+            return null;
+        }
+        if (!"article.local".equals(uri.getHost())) {
+            return emptyResponse();
+        }
+        String path = uri.getPath();
+        if (path == null) {
+            path = "/";
+        }
+        while (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        if (path.isEmpty() || path.contains("..") || path.contains("/") || path.contains("\\")) {
+            return emptyResponse();
+        }
+        File file = url == null ? null
+                : new File(CollectedArticleLoader.dirFor(this, url), path);
+        if (file == null || !file.isFile()) {
+            return emptyResponse();
+        }
+        try {
+            InputStream input = new FileInputStream(file);
+            String mime = mimeForName(path);
+            String encoding = mime.startsWith("text/")
+                    || "application/javascript".equals(mime)
+                    || "application/json".equals(mime) ? "utf-8" : null;
+            return new WebResourceResponse(mime, encoding, input);
+        } catch (IOException error) {
+            return emptyResponse();
+        }
+    }
+
+    private static WebResourceResponse emptyResponse() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                headers, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mimeForName(String name) {
+        String lower = name.toLowerCase(Locale.US);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+            return "text/html";
+        }
+        if (lower.endsWith(".css")) {
+            return "text/css";
+        }
+        if (lower.endsWith(".js")) {
+            return "application/javascript";
+        }
+        if (lower.endsWith(".png")) {
+            return "image/png";
+        }
+        if (lower.endsWith(".gif")) {
+            return "image/gif";
+        }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
+        }
+        if (lower.endsWith(".bmp")) {
+            return "image/bmp";
+        }
+        if (lower.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        if (lower.endsWith(".mp3")) {
+            return "audio/mpeg";
+        }
+        if (lower.endsWith(".m4a")) {
+            return "audio/mp4";
+        }
+        if (lower.endsWith(".mp4")) {
+            return "video/mp4";
+        }
+        return "application/octet-stream";
+    }
+
+    private String readTextFile(File file) {
+        try (InputStream input = new FileInputStream(file)) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private final class ReaderJsBridge {
+        @JavascriptInterface
+        public void openImage(final int index) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || currentArticle == null || url == null) {
+                    return;
+                }
+                if (index < 0 || index >= currentArticle.images.size()) {
+                    return;
+                }
+                Intent intent = new Intent(CollectedArticleReaderActivity.this,
+                        ArticleViewerActivity.class);
+                intent.putExtra(ArticleViewerActivity.EXTRA_URL, url);
+                intent.putExtra(ArticleViewerActivity.EXTRA_INDEX, index);
+                startActivity(intent);
+            });
+        }
+
+        @JavascriptInterface
+        public void longPressImage(final int index) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || currentArticle == null) {
+                    return;
+                }
+                if (index < 0 || index >= currentArticle.images.size()) {
+                    return;
+                }
+                WeChatArticleLoader.Image image = currentArticle.images.get(index);
+                final File file = localFile(image.fileName);
+                if (file == null) {
+                    showHint(R.string.image_action_failed);
+                    return;
+                }
+                WeChatImageActions.showDialog(CollectedArticleReaderActivity.this, file,
+                        message -> {
+                            if (message != null) {
+                                showHint(message);
+                            }
+                        });
+            });
+        }
+
+        @JavascriptInterface
+        public void playVideo(final String fileName) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                File file = localFile(fileName);
+                if (file == null) {
+                    showHint(R.string.reader_hint_video_missing);
+                    return;
+                }
+                ArticleVideoPlayerActivity.start(
+                        CollectedArticleReaderActivity.this, file.getAbsolutePath());
+            });
+        }
+
+        @JavascriptInterface
+        public void playAudio(final String fileName) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || currentArticle == null
+                        || fileName == null || fileName.isEmpty()) {
+                    return;
+                }
+                if (localFile(fileName) == null) {
+                    showHint(R.string.reader_hint_audio_missing);
+                    return;
+                }
+                RichArticleParser.Block target = null;
+                for (RichArticleParser.Block block : currentArticle.blocks) {
+                    if (RichArticleParser.TYPE_AUDIO.equals(block.type)
+                            && fileName.equals(block.file)) {
+                        target = block;
+                        break;
+                    }
+                }
+                if (target == null) {
+                    showHint(R.string.reader_hint_audio_missing);
+                    return;
+                }
+                toggleAudio(-1, target);
+            });
+        }
+
+        @JavascriptInterface
+        public void openUrl(final String link) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && link != null
+                        && (link.startsWith("http://") || link.startsWith("https://"))) {
+                    openExternalUrl(link);
+                }
+            });
+        }
     }
 
     private void showError(Throwable error) {
@@ -313,11 +693,18 @@ public class CollectedArticleReaderActivity extends Activity {
         if (url == null) {
             return;
         }
+        openExternalUrl(url);
+    }
+
+    private void openExternalUrl(String link) {
+        if (link == null || link.trim().isEmpty()) {
+            return;
+        }
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link.trim()));
             intent.addCategory(Intent.CATEGORY_BROWSABLE);
             startActivity(intent);
-        } catch (ActivityNotFoundException error) {
+        } catch (ActivityNotFoundException | IllegalArgumentException error) {
             showHint(R.string.reader_hint_no_browser);
         }
     }
@@ -325,6 +712,7 @@ public class CollectedArticleReaderActivity extends Activity {
     // ---------- 图片加载 ----------
 
     private void loadImage(final ImageView target, final File file, final int maxSide) {
+        stopImageAnimation(target);
         final String key = file.getAbsolutePath() + "|" + file.lastModified() + "|"
                 + file.length() + "|" + maxSide;
         target.setTag(key);
@@ -356,12 +744,91 @@ public class CollectedArticleReaderActivity extends Activity {
         });
     }
 
+    /** 文章内图片：GIF / WebP 走 Drawable 解码保留动画，静态图沿用位图缓存。 */
+    private void loadNativeImage(final ImageView target, final File file, final int maxSide) {
+        String lower = file.getName().toLowerCase(Locale.US);
+        boolean maybeAnimated = lower.endsWith(".gif") || lower.endsWith(".webp");
+        if (!maybeAnimated) {
+            loadImage(target, file, maxSide);
+            return;
+        }
+        stopImageAnimation(target);
+        final String key = "anim|" + file.getAbsolutePath() + "|" + file.lastModified()
+                + "|" + file.length() + "|" + maxSide;
+        target.setTag(key);
+        target.setImageDrawable(null);
+        imageExecutor.execute(() -> {
+            ImageLoader.LoadedDrawable loaded = null;
+            try {
+                loaded = ImageLoader.decodeDrawable(file, maxSide);
+            } catch (Throwable ignored) {
+                // 解码失败保持占位
+            }
+            final ImageLoader.LoadedDrawable result = loaded;
+            mainHandler.post(() -> {
+                if (result == null || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (key.equals(target.getTag())) {
+                    target.setImageDrawable(result.drawable);
+                    if (result.animated) {
+                        startImageAnimation(result.drawable);
+                    }
+                }
+            });
+        });
+    }
+
+    private static void startImageAnimation(Drawable drawable) {
+        if (drawable instanceof Animatable) {
+            try {
+                Animatable animatable = (Animatable) drawable;
+                if (!animatable.isRunning()) {
+                    animatable.start();
+                }
+            } catch (Throwable ignored) {
+                // 非动画或已回收时忽略
+            }
+        }
+    }
+
+    private static void stopImageAnimation(ImageView image) {
+        if (image == null) {
+            return;
+        }
+        Drawable drawable = image.getDrawable();
+        if (drawable instanceof Animatable) {
+            try {
+                ((Animatable) drawable).stop();
+            } catch (Throwable ignored) {
+                // 已回收时忽略
+            }
+        }
+    }
+
     private File localFile(String fileName) {
         if (url == null || fileName == null || fileName.isEmpty()) {
             return null;
         }
-        File file = CollectedArticleLoader.fileFor(this, url, fileName);
-        return file.isFile() ? file : null;
+        if (fileName.contains("..") || fileName.indexOf('/') >= 0
+                || fileName.indexOf('\\') >= 0) {
+            return null;
+        }
+        File dir = CollectedArticleLoader.dirFor(this, url);
+        File file = new File(dir, fileName);
+        if (!file.isFile()) {
+            return null;
+        }
+        try {
+            String dirPath = dir.getCanonicalPath();
+            String filePath = file.getCanonicalPath();
+            if (!filePath.startsWith(dirPath + File.separator)) {
+                return null;
+            }
+        } catch (IOException error) {
+            return null;
+        }
+        return file;
     }
 
     // ---------- 语音播放 ----------
@@ -422,6 +889,7 @@ public class CollectedArticleReaderActivity extends Activity {
             });
             mediaPlayer = player;
             audioAdapterPos = adapterPos;
+            activeAudioFile = block.file == null ? "" : block.file;
             audioPreparing = true;
             audioPlaying = false;
             audioPositionMs = 0;
@@ -444,6 +912,22 @@ public class CollectedArticleReaderActivity extends Activity {
                 && audioAdapterPos < adapter.getItemCount()) {
             adapter.notifyItemChanged(audioAdapterPos);
         }
+        updateWebAudioState();
+    }
+
+    private void updateWebAudioState() {
+        if (readerWebView == null || !showingWeb) {
+            return;
+        }
+        String file = audioPlaying ? activeAudioFile : "";
+        try {
+            readerWebView.evaluateJavascript(
+                    "window.__setAudioState && window.__setAudioState("
+                            + JSONObject.quote(file == null ? "" : file) + ","
+                            + (audioPlaying ? "true" : "false") + ");", null);
+        } catch (Throwable ignored) {
+            // WebView 尚未就绪时忽略
+        }
     }
 
     private void stopAudio() {
@@ -461,6 +945,7 @@ public class CollectedArticleReaderActivity extends Activity {
         }
         int old = audioAdapterPos;
         audioAdapterPos = -1;
+        activeAudioFile = "";
         audioPreparing = false;
         audioPlaying = false;
         audioPositionMs = 0;
@@ -468,11 +953,32 @@ public class CollectedArticleReaderActivity extends Activity {
         if (old >= 0 && adapter != null && old < adapter.getItemCount()) {
             adapter.notifyItemChanged(old);
         }
+        updateWebAudioState();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (readerWebView != null && showingWeb) {
+            try {
+                readerWebView.onResume();
+            } catch (Throwable ignored) {
+                // 忽略恢复异常
+            }
+        }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        pauseWebMedia();
+        if (readerWebView != null && showingWeb) {
+            try {
+                readerWebView.onPause();
+            } catch (Throwable ignored) {
+                // 忽略暂停异常
+            }
+        }
         if (mediaPlayer != null && audioPlaying) {
             try {
                 mediaPlayer.pause();
@@ -488,6 +994,18 @@ public class CollectedArticleReaderActivity extends Activity {
     protected void onDestroy() {
         requestSerial++;
         stopAudio();
+        if (readerWebView != null) {
+            try {
+                pauseWebMedia();
+                readerWebView.stopLoading();
+                readerWebView.loadUrl("about:blank");
+                readerWebView.removeAllViews();
+                readerWebView.destroy();
+            } catch (Throwable ignored) {
+                // 忽略 WebView 销毁异常
+            }
+            readerWebView = null;
+        }
         mainHandler.removeCallbacksAndMessages(null);
         ioExecutor.shutdownNow();
         imageExecutor.shutdownNow();
@@ -578,6 +1096,8 @@ public class CollectedArticleReaderActivity extends Activity {
                     return VT_LIVE;
                 case RichArticleParser.TYPE_HR:
                     return VT_HR;
+                case RichArticleParser.TYPE_TABLE:
+                    return VT_TABLE;
                 case RichArticleParser.TYPE_PARAGRAPH:
                 case RichArticleParser.TYPE_LIST:
                 default:
@@ -616,6 +1136,9 @@ public class CollectedArticleReaderActivity extends Activity {
                 case VT_HR:
                     return new SimpleHolder(inflater.inflate(
                             R.layout.item_article_hr, parent, false));
+                case VT_TABLE:
+                    return new TableHolder(inflater.inflate(
+                            R.layout.item_article_table, parent, false));
                 case VT_TEXT:
                 default:
                     return new TextHolder(inflater.inflate(
@@ -666,11 +1189,15 @@ public class CollectedArticleReaderActivity extends Activity {
                 final ImageHolder h = (ImageHolder) holder;
                 final File file = localFile(block.file);
                 if (file == null) {
+                    stopImageAnimation(h.image);
+                    h.image.setTag(null);
+                    h.image.setImageDrawable(null);
                     h.itemView.setVisibility(View.GONE);
                     return;
                 }
                 h.itemView.setVisibility(View.VISIBLE);
-                loadImage(h.image, file, 1280);
+                applyImageWidth(h.image, block.widthPx);
+                loadNativeImage(h.image, file, 1280);
                 h.itemView.setOnClickListener(view -> {
                     if (block.imageIndex >= 0 && url != null) {
                         Intent intent = new Intent(CollectedArticleReaderActivity.this,
@@ -740,6 +1267,8 @@ public class CollectedArticleReaderActivity extends Activity {
                 setOptionalText(h.sub, block.subtitle);
                 setOptionalText(h.intro, block.intro);
                 h.itemView.setOnClickListener(view -> openOriginalInBrowser());
+            } else if (holder instanceof TableHolder) {
+                bindTable((TableHolder) holder, block);
             }
         }
 
@@ -779,15 +1308,125 @@ public class CollectedArticleReaderActivity extends Activity {
         public void onViewRecycled(RecyclerView.ViewHolder holder) {
             super.onViewRecycled(holder);
             if (holder instanceof ImageHolder) {
+                stopImageAnimation(((ImageHolder) holder).image);
                 ((ImageHolder) holder).image.setTag(null);
                 ((ImageHolder) holder).image.setImageDrawable(null);
             } else if (holder instanceof VideoHolder) {
+                stopImageAnimation(((VideoHolder) holder).cover);
                 ((VideoHolder) holder).cover.setTag(null);
                 ((VideoHolder) holder).cover.setImageDrawable(null);
             } else if (holder instanceof HeaderHolder) {
+                stopImageAnimation(((HeaderHolder) holder).avatar);
                 ((HeaderHolder) holder).avatar.setTag(null);
                 ((HeaderHolder) holder).avatar.setImageDrawable(null);
+            } else if (holder instanceof TableHolder) {
+                ((TableHolder) holder).container.removeAllViews();
             }
+        }
+
+        @Override
+        public void onViewAttachedToWindow(RecyclerView.ViewHolder holder) {
+            super.onViewAttachedToWindow(holder);
+            if (holder instanceof ImageHolder) {
+                startImageAnimation(((ImageHolder) holder).image.getDrawable());
+            }
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(RecyclerView.ViewHolder holder) {
+            if (holder instanceof ImageHolder) {
+                stopImageAnimation(((ImageHolder) holder).image);
+            } else if (holder instanceof VideoHolder) {
+                stopImageAnimation(((VideoHolder) holder).cover);
+            }
+            super.onViewDetachedFromWindow(holder);
+        }
+    }
+
+    /** 按原文内联样式的 CSS px 宽度显示图片（小图不再撑满正文宽度），未指定则满宽。 */
+    private void applyImageWidth(ImageView image, int widthPx) {
+        ViewGroup.LayoutParams params = image.getLayoutParams();
+        if (params == null) {
+            return;
+        }
+        int target;
+        if (widthPx <= 0) {
+            target = ViewGroup.LayoutParams.MATCH_PARENT;
+        } else {
+            int contentWidth = getResources().getDisplayMetrics().widthPixels
+                    - dp(36) - dp(40);
+            target = Math.max(dp(12), Math.min(dp(widthPx), contentWidth));
+        }
+        if (params.width != target) {
+            params.width = target;
+            image.setLayoutParams(params);
+        }
+    }
+
+    /** 原生表格：固定列宽保证各行列对齐，列数较多时外层横向滚动。 */
+    private void bindTable(TableHolder holder, RichArticleParser.Block block) {
+        holder.container.removeAllViews();
+        List<List<RichArticleParser.TableCell>> rows = block.table;
+        if (rows == null || rows.isEmpty()) {
+            holder.itemView.setVisibility(View.GONE);
+            return;
+        }
+        holder.itemView.setVisibility(View.VISIBLE);
+        int maxCols = 1;
+        for (List<RichArticleParser.TableCell> row : rows) {
+            int cols = 0;
+            for (RichArticleParser.TableCell cell : row) {
+                cols += Math.max(1, cell.colspan);
+            }
+            if (cols > maxCols) {
+                maxCols = cols;
+            }
+        }
+        int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36) - dp(40);
+        int colWidth = Math.max(dp(84), contentWidth / maxCols);
+        int borderWidth = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
+        int borderColor = parseColor("#E8DDD1", getColor(R.color.background));
+        for (List<RichArticleParser.TableCell> row : rows) {
+            TableRow tableRow = new TableRow(this);
+            tableRow.setLayoutParams(new TableLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            for (RichArticleParser.TableCell cell : row) {
+                TextView cellView = new TextView(this);
+                int span = Math.max(1, cell.colspan);
+                TableRow.LayoutParams lp = new TableRow.LayoutParams(
+                        colWidth * span, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cellView.setLayoutParams(lp);
+                cellView.setText(Html.fromHtml(cell.text == null ? "" : cell.text,
+                        Html.FROM_HTML_MODE_LEGACY));
+                float size = cell.fontSize > 0
+                        ? Math.min(18f, Math.max(11f, cell.fontSize)) : 13.5f;
+                cellView.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+                cellView.setTextColor(parseColor(cell.color, getColor(R.color.ink)));
+                if (cell.bold) {
+                    cellView.setTypeface(Typeface.DEFAULT_BOLD);
+                }
+                String align = cell.align == null ? "" : cell.align.toLowerCase(Locale.US);
+                if (align.contains("center")) {
+                    cellView.setGravity(Gravity.CENTER);
+                } else if (align.contains("right")) {
+                    cellView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                } else {
+                    cellView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                }
+                cellView.setLineSpacing(0f, 1.35f);
+                cellView.setPadding(dp(8), dp(7), dp(8), dp(7));
+                cellView.setIncludeFontPadding(false);
+                cellView.setTextIsSelectable(true);
+                GradientDrawable bg = new GradientDrawable();
+                int fallback = cell.header
+                        ? parseColor("#F1E8DE", getColor(R.color.background))
+                        : getColor(R.color.background);
+                bg.setColor(parseColor(cell.background, fallback));
+                bg.setStroke(borderWidth, borderColor);
+                cellView.setBackground(bg);
+                tableRow.addView(cellView);
+            }
+            holder.container.addView(tableRow);
         }
     }
 
@@ -926,6 +1565,15 @@ public class CollectedArticleReaderActivity extends Activity {
     private static final class SimpleHolder extends RecyclerView.ViewHolder {
         SimpleHolder(View itemView) {
             super(itemView);
+        }
+    }
+
+    private static final class TableHolder extends RecyclerView.ViewHolder {
+        final TableLayout container;
+
+        TableHolder(View itemView) {
+            super(itemView);
+            container = itemView.findViewById(R.id.tableContainer);
         }
     }
 }

@@ -269,6 +269,16 @@
     <!-- 文章阅读页 -->
     <string name="reader_top_title">文章</string>
     <string name="reader_overline">COLLECTED ARTICLE · 离线阅读</string>
+    <string name="reader_overline_plain">离线阅读</string>
+    <string name="reader_overline_web">离线阅读 · 原版</string>
+    <string name="reader_overline_native">离线阅读 · 精简</string>
+    <string name="reader_mode_to_native">精简</string>
+    <string name="reader_mode_to_web">原版</string>
+    <string name="reader_mode_to_native_desc">切换到精简阅读</string>
+    <string name="reader_mode_to_web_desc">切换到原版排版</string>
+    <string name="reader_snapshot_missing">这篇缓存还没有原版排版快照，已使用精简阅读；点刷新可生成</string>
+    <string name="reader_table_empty">表格</string>
+    <string name="reader_image_desc">文章图片，轻点查看大图</string>
     <string name="reader_back_desc">返回</string>
     <string name="reader_open_original">原文</string>
     <string name="reader_open_original_desc">在浏览器打开原始页面</string>

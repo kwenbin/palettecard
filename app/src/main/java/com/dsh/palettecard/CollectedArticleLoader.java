@@ -44,6 +44,8 @@ public final class CollectedArticleLoader {
         public final String account;
         public final String avatarFileName;
         public final String coverFileName;
+        /** 离线 HTML 快照文件名（原版排版）；没有快照时为空字符串。 */
+        public final String htmlFile;
         public final String plainText;
         public final long fetchedAt;
         public final List<WeChatArticleLoader.Image> images;
@@ -54,7 +56,7 @@ public final class CollectedArticleLoader {
         public final int failedCount;
 
         CollectedArticle(String url, String title, String account, String avatarFileName,
-                String coverFileName, String plainText, long fetchedAt,
+                String coverFileName, String htmlFile, String plainText, long fetchedAt,
                 List<WeChatArticleLoader.Image> images, List<RichArticleParser.Block> blocks,
                 int failedCount) {
             this.url = url;
@@ -62,6 +64,7 @@ public final class CollectedArticleLoader {
             this.account = account;
             this.avatarFileName = avatarFileName == null ? "" : avatarFileName;
             this.coverFileName = coverFileName == null ? "" : coverFileName;
+            this.htmlFile = htmlFile == null ? "" : htmlFile;
             this.plainText = plainText == null ? "" : plainText;
             this.fetchedAt = fetchedAt;
             this.images = images;
@@ -161,6 +164,7 @@ public final class CollectedArticleLoader {
             String account = json.optString("account", "");
             String avatarName = metaFileName(dir, json.optString("avatarFile", ""));
             String coverName = metaFileName(dir, json.optString("coverFile", ""));
+            String htmlName = metaFileName(dir, json.optString("htmlFile", ""));
             String plainText = json.optString("plainText", "");
             long fetchedAt = json.optLong("fetchedAt", 0L);
             int failedCount = json.optInt("failedCount", 0);
@@ -210,8 +214,8 @@ public final class CollectedArticleLoader {
             if (blocks.isEmpty()) {
                 return null;
             }
-            return new CollectedArticle(url, title, account, avatarName, coverName, plainText,
-                    fetchedAt, images, blocks, failedCount);
+            return new CollectedArticle(url, title, account, avatarName, coverName, htmlName,
+                    plainText, fetchedAt, images, blocks, failedCount);
         } catch (Exception error) {
             return null;
         }
@@ -330,9 +334,10 @@ public final class CollectedArticleLoader {
             listener.onProgress(STAGE_FETCH, 0, 0, null);
         }
         RichArticleParser.Parsed parsed = null;
+        String pageHtml = null;
         for (int attempt = 0; attempt < 2; attempt++) {
-            String html = WeChatArticleLoader.fetchHtml(url);
-            parsed = RichArticleParser.parse(html);
+            pageHtml = WeChatArticleLoader.fetchHtml(url);
+            parsed = RichArticleParser.parse(pageHtml);
             if (!parsed.blocks.isEmpty()) {
                 break;
             }
@@ -486,11 +491,21 @@ public final class CollectedArticleLoader {
                     true, "jpg", MAX_IMAGE_BYTES, keepNames);
         }
 
+        // 生成浏览器式离线快照（article.html + 本地 CSS + 资源引用改写），失败时降级为纯精简阅读
+        String htmlFileName = "";
+        try {
+            htmlFileName = ArticleSnapshotBuilder.build(pageHtml, url, title, account,
+                    avatarFileName, images, parsed.blocks, dir, keepNames);
+        } catch (Throwable error) {
+            Log.w(TAG, "build snapshot failed: " + error.getClass().getSimpleName()
+                    + ": " + error.getMessage());
+            htmlFileName = "";
+        }
         cleanupStaleFiles(dir, keepNames);
         long now = System.currentTimeMillis();
         String plainText = truncate(parsed.plainText, MAX_PLAIN_TEXT);
         CollectedArticle article = new CollectedArticle(url, title, account, avatarFileName,
-                coverName, plainText, now, images, parsed.blocks, failures);
+                coverName, htmlFileName, plainText, now, images, parsed.blocks, failures);
         writeMeta(dir, article);
         if (listener != null) {
             listener.onProgress(STAGE_DOWNLOAD, total, total, title);
@@ -629,6 +644,8 @@ public final class CollectedArticleLoader {
             json.put("account", article.account);
             json.put("avatarFile", article.avatarFileName);
             json.put("coverFile", article.coverFileName);
+            json.put("htmlFile", article.htmlFile);
+            json.put("snapshotVersion", article.htmlFile.isEmpty() ? 0 : 1);
             json.put("fetchedAt", article.fetchedAt);
             json.put("failedCount", article.failedCount);
             JSONArray imageArray = new JSONArray();
@@ -708,6 +725,46 @@ public final class CollectedArticleLoader {
         if (block.imageIndex >= 0) {
             json.put("imageIndex", block.imageIndex);
         }
+        if (block.widthPx > 0) {
+            json.put("widthPx", block.widthPx);
+        }
+        if (RichArticleParser.TYPE_TABLE.equals(block.type) && !block.table.isEmpty()) {
+            JSONArray rows = new JSONArray();
+            for (List<RichArticleParser.TableCell> row : block.table) {
+                JSONArray cells = new JSONArray();
+                for (RichArticleParser.TableCell cell : row) {
+                    JSONObject c = new JSONObject();
+                    c.put("text", cell.text);
+                    if (cell.colspan > 1) {
+                        c.put("colspan", cell.colspan);
+                    }
+                    if (cell.rowspan > 1) {
+                        c.put("rowspan", cell.rowspan);
+                    }
+                    if (cell.header) {
+                        c.put("header", true);
+                    }
+                    if (cell.bold) {
+                        c.put("bold", true);
+                    }
+                    if (!cell.background.isEmpty()) {
+                        c.put("background", cell.background);
+                    }
+                    if (!cell.color.isEmpty()) {
+                        c.put("color", cell.color);
+                    }
+                    if (cell.fontSize > 0) {
+                        c.put("fontSize", cell.fontSize);
+                    }
+                    if (!cell.align.isEmpty()) {
+                        c.put("align", cell.align);
+                    }
+                    cells.put(c);
+                }
+                rows.put(cells);
+            }
+            json.put("rows", rows);
+        }
         return json;
     }
 
@@ -728,6 +785,37 @@ public final class CollectedArticleLoader {
         block.ratio = json.optDouble("ratio", 0);
         block.lang = json.optString("lang", "");
         block.imageIndex = json.optInt("imageIndex", -1);
+        block.widthPx = json.optInt("widthPx", 0);
+        JSONArray rows = json.optJSONArray("rows");
+        if (rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                JSONArray rowArray = rows.optJSONArray(i);
+                if (rowArray == null) {
+                    continue;
+                }
+                List<RichArticleParser.TableCell> row = new ArrayList<>();
+                for (int j = 0; j < rowArray.length(); j++) {
+                    JSONObject c = rowArray.optJSONObject(j);
+                    if (c == null) {
+                        continue;
+                    }
+                    RichArticleParser.TableCell cell = new RichArticleParser.TableCell();
+                    cell.text = c.optString("text", "");
+                    cell.colspan = Math.max(1, c.optInt("colspan", 1));
+                    cell.rowspan = Math.max(1, c.optInt("rowspan", 1));
+                    cell.header = c.optBoolean("header", false);
+                    cell.bold = c.optBoolean("bold", false);
+                    cell.background = c.optString("background", "");
+                    cell.color = c.optString("color", "");
+                    cell.fontSize = c.optInt("fontSize", 0);
+                    cell.align = c.optString("align", "");
+                    row.add(cell);
+                }
+                if (!row.isEmpty()) {
+                    block.table.add(row);
+                }
+            }
+        }
         return block;
     }
 

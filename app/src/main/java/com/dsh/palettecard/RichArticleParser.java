@@ -32,6 +32,7 @@ public final class RichArticleParser {
     public static final String TYPE_VIDEO = "video";
     public static final String TYPE_LIVE = "live";
     public static final String TYPE_HR = "hr";
+    public static final String TYPE_TABLE = "table";
 
     private static final String AUDIO_URL_PREFIX =
             "https://res.wx.qq.com/voice/getvoice?mediaid=";
@@ -57,6 +58,23 @@ public final class RichArticleParser {
         public double ratio = 0;
         public String lang = "";
         public int imageIndex = -1;
+        /** 图片在原文里的显示宽度（CSS px，来自内联 style 的 width/max-width）；0 表示按正文满宽显示。 */
+        public int widthPx = 0;
+        /** 表格块的行列数据 */
+        public final List<List<TableCell>> table = new ArrayList<>();
+    }
+
+    /** 表格单元格：保留内联样式里常用的背景色、文字颜色、字号、对齐与合并信息。 */
+    public static final class TableCell {
+        public String text = "";
+        public int colspan = 1;
+        public int rowspan = 1;
+        public boolean header = false;
+        public boolean bold = false;
+        public String background = "";
+        public String color = "";
+        public int fontSize = 0;
+        public String align = "";
     }
 
     public static final class Parsed {
@@ -157,6 +175,14 @@ public final class RichArticleParser {
                 continue;
             }
             if (TYPE_HR.equals(block.type)) {
+                continue;
+            }
+            if (TYPE_TABLE.equals(block.type)) {
+                for (List<TableCell> row : block.table) {
+                    for (TableCell cell : row) {
+                        appendPlain(plain, stripTags(cell.text));
+                    }
+                }
                 continue;
             }
             if (TYPE_CODE.equals(block.type)) {
@@ -569,6 +595,10 @@ public final class RichArticleParser {
             handleVideoSnap(el, out);
             return;
         }
+        if ("table".equals(tag)) {
+            handleTable(el, out, videos);
+            return;
+        }
         if ("mp-style-type".equals(tag)) {
             return;
         }
@@ -586,8 +616,112 @@ public final class RichArticleParser {
         block.type = TYPE_IMAGE;
         block.remoteUrl = url;
         block.ratio = parseDouble(attr(el, "data-ratio"), 0);
+        block.widthPx = extractImageWidthPx(attr(el, "style"));
         block.text = cleanAttr(attr(el, "alt"));
         out.add(block);
+    }
+
+    /** 从图片内联样式里读取 CSS px 宽度（width 优先，其次 max-width）；百分比宽度返回 0 表示满宽。 */
+    private static int extractImageWidthPx(String styleAttr) {
+        Map<String, String> style = parseStyle(styleAttr);
+        Integer width = cssPx(style.get("width"));
+        if (width != null && width > 0) {
+            return width;
+        }
+        Integer maxWidth = cssPx(style.get("max-width"));
+        if (maxWidth != null && maxWidth > 0) {
+            return maxWidth;
+        }
+        return 0;
+    }
+
+    private static Integer cssPx(String value) {
+        if (value == null) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("^(\\d+(?:\\.\\d+)?)px$")
+                .matcher(value.trim().toLowerCase(Locale.US));
+        if (!matcher.find()) {
+            return null;
+        }
+        try {
+            return (int) Math.round(Double.parseDouble(matcher.group(1)));
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private static void handleTable(Node table, List<Block> out, Map<String, VideoInfo> videos) {
+        List<Node> rows = new ArrayList<>();
+        collectTableRows(table, rows);
+        if (rows.isEmpty()) {
+            walk(table, out, videos);
+            return;
+        }
+        List<List<TableCell>> grid = new ArrayList<>();
+        boolean anyText = false;
+        for (Node tr : rows) {
+            List<TableCell> cells = new ArrayList<>();
+            for (Node child : tr.children) {
+                if (child.isText()) {
+                    continue;
+                }
+                if (!"td".equals(child.tag) && !"th".equals(child.tag)) {
+                    continue;
+                }
+                TableCell cell = new TableCell();
+                cell.header = "th".equals(child.tag);
+                cell.colspan = Math.max(1, parseInt(attr(child, "colspan")));
+                cell.rowspan = Math.max(1, parseInt(attr(child, "rowspan")));
+                Map<String, String> style = parseStyle(attr(child, "style"));
+                String background = cssColor(style.get("background-color"));
+                if (background == null) {
+                    background = cssColor(style.get("background"));
+                }
+                cell.background = background == null ? "" : background;
+                String color = cssColor(style.get("color"));
+                cell.color = color == null ? "" : color;
+                Integer fontSize = cssPx(style.get("font-size"));
+                cell.fontSize = fontSize == null ? 0 : fontSize;
+                String weight = style.get("font-weight");
+                cell.bold = cell.header || (weight != null && (weight.contains("bold")
+                        || parseDouble(weight.replaceAll("[^0-9]", ""), 0) >= 600));
+                String align = style.get("text-align");
+                cell.align = align == null ? "" : align;
+                String content = trimInlineHtml(serializeChildrenWithBreaks(child));
+                cell.text = content;
+                if (!stripTags(content).trim().isEmpty()) {
+                    anyText = true;
+                }
+                cells.add(cell);
+            }
+            if (!cells.isEmpty()) {
+                grid.add(cells);
+            }
+        }
+        if (grid.isEmpty() || !anyText) {
+            return;
+        }
+        Block block = new Block();
+        block.type = TYPE_TABLE;
+        block.table.addAll(grid);
+        out.add(block);
+    }
+
+    private static void collectTableRows(Node node, List<Node> rows) {
+        for (Node child : node.children) {
+            if (child.isText()) {
+                continue;
+            }
+            if ("tr".equals(child.tag)) {
+                rows.add(child);
+            } else if ("table".equals(child.tag)) {
+                // 嵌套表格不并入外层表格的行
+            } else if ("thead".equals(child.tag) || "tbody".equals(child.tag)
+                    || "tfoot".equals(child.tag)) {
+                collectTableRows(child, rows);
+            }
+        }
     }
 
     private static void handleIframe(Node el, List<Block> out, Map<String, VideoInfo> videos) {

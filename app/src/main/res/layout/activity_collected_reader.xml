@@ -58,16 +58,41 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/readerOverline"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
-                    android:letterSpacing="0.14"
-                    android:text="@string/reader_overline"
+                    android:letterSpacing="0.06"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/reader_overline_web"
                     android:textColor="@color/muted"
-                    android:textSize="9.5sp" />
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/modeToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_tool_button"
+                android:clickable="true"
+                android:contentDescription="@string/reader_mode_to_native_desc"
+                android:elevation="3dp"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:outlineAmbientShadowColor="@color/shadow_soft"
+                android:outlineSpotShadowColor="@color/shadow_soft"
+                android:paddingLeft="10dp"
+                android:paddingRight="11dp"
+                android:text="@string/reader_mode_to_native"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/openOriginalButton"
@@ -123,6 +148,14 @@
                 android:defaultFocusHighlightEnabled="false"
                 android:overScrollMode="never"
                 android:paddingBottom="24dp"
+                android:scrollbars="none"
+                android:visibility="gone" />
+
+            <WebView
+                android:id="@+id/readerWebView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:overScrollMode="never"
                 android:scrollbars="none"
                 android:visibility="gone" />
 
