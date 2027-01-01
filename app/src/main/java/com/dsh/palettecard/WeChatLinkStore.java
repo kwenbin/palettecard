@@ -81,6 +81,19 @@ public final class WeChatLinkStore {
         return links;
     }
 
+    public static boolean contains(Context context, String rawUrl) {
+        String url = WeChatUrl.normalize(rawUrl);
+        if (url == null) {
+            return false;
+        }
+        for (Link link : load(context)) {
+            if (link.url.equals(url)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static List<Link> remove(Context context, long time) {
         List<Link> links = load(context);
         for (int i = links.size() - 1; i >= 0; i--) {

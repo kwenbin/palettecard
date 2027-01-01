@@ -10,7 +10,7 @@ import android.view.Window;
  * 工具箱：9 宫格工具入口。
  * 第 1 格“色卡取色”回到主页的色卡功能（有照片则直接恢复结果页，没有则打开选图）；
  * 第 2 格“配色方案”进入配色方案页；第 3 格“贴图浏览”进入微信贴图链接页；
- * 其余 6 格留白，作为后续工具的扩展位。
+ * 第 4 格“文章收藏”进入公众号文章离线收藏页；其余 5 格留白，作为后续工具的扩展位。
  */
 public class ToolboxActivity extends Activity {
 
@@ -26,6 +26,7 @@ public class ToolboxActivity extends Activity {
         findViewById(R.id.toolPalette).setOnClickListener(view -> openPaletteCard());
         findViewById(R.id.toolScheme).setOnClickListener(view -> openColorScheme());
         findViewById(R.id.toolArticle).setOnClickListener(view -> openWeChatLinks());
+        findViewById(R.id.toolCollect).setOnClickListener(view -> openCollectedArticles());
     }
 
     private void applySystemBars() {
@@ -57,6 +58,12 @@ public class ToolboxActivity extends Activity {
     private void openWeChatLinks() {
         if (!isFinishing()) {
             startActivity(new Intent(this, WeChatLinksActivity.class));
+        }
+    }
+
+    private void openCollectedArticles() {
+        if (!isFinishing()) {
+            startActivity(new Intent(this, CollectedArticlesActivity.class));
         }
     }
 }

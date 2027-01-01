@@ -23,6 +23,14 @@ public final class WeChatHtmlParser {
     public static final int MAX_TEXT_LENGTH = 20000;
     private static final String DEFAULT_TITLE = "微信贴图";
 
+    public enum PageType {
+        /** 公众号文章：有富文本正文（js_content） */
+        ARTICLE,
+        /** 微信图片贴：picture_page_info_list 的图片列表 */
+        PICTURE,
+        UNKNOWN
+    }
+
     public static final class Parsed {
         public final String title;
         public final List<String> imageUrls;
@@ -32,13 +40,17 @@ public final class WeChatHtmlParser {
         public final String account;
         /** 账号头像图片地址（qpic.cn / qlogo.cn）；取不到时为空字符串。 */
         public final String avatarUrl;
+        /** 页面类型：文章 / 图片贴 / 未知 */
+        public final PageType type;
 
-        Parsed(String title, List<String> imageUrls, String text, String account, String avatarUrl) {
+        Parsed(String title, List<String> imageUrls, String text, String account,
+                String avatarUrl, PageType type) {
             this.title = title;
             this.imageUrls = imageUrls;
             this.text = text;
             this.account = account;
             this.avatarUrl = avatarUrl;
+            this.type = type;
         }
     }
 
@@ -56,25 +68,35 @@ public final class WeChatHtmlParser {
         String title = extractTitle(source);
         List<String> rawUrls = new ArrayList<>();
         String text = "";
+        PageType type = PageType.UNKNOWN;
 
-        // 1) 图片贴（picture_page_info_list）：优先取正文 content_noencode
-        extractPicturePostImages(source, rawUrls);
-        if (!rawUrls.isEmpty()) {
-            text = extractPictureText(source);
-        }
-        // 2) 普通图文：js_content / rich_media_content 区域
-        if (rawUrls.isEmpty()) {
-            String region = contentRegion(source);
-            if (region != null) {
+        // 1) 公众号文章：有富文本正文区域（js_content / rich_media_content）时优先按文章解析；
+        //    新版文章页面里也可能同时带有 picture_page_info_list（图片预览数据），不能当成图片贴。
+        String region = contentRegion(source);
+        if (region != null && isRichArticleRegion(region)) {
+            type = PageType.ARTICLE;
+            collectImgUrls(region, rawUrls);
+            text = htmlToText(region);
+        } else {
+            // 2) 图片贴（picture_page_info_list）：优先取正文 content_noencode
+            extractPicturePostImages(source, rawUrls);
+            if (!rawUrls.isEmpty()) {
+                type = PageType.PICTURE;
+                text = extractPictureText(source);
+            }
+            if (rawUrls.isEmpty() && region != null) {
                 collectImgUrls(region, rawUrls);
                 text = htmlToText(region);
             }
-        }
-        // 3) 兜底：整页里 qpic.cn 的 <img>，文字退回到 og:description
-        if (rawUrls.isEmpty()) {
-            extractFallbackImages(source, rawUrls);
-            if (text.isEmpty()) {
-                text = htmlToText(decodeJsEscapes(extractMetaContent(source, "og:description")));
+            // 3) 兜底：整页里 qpic.cn 的 <img>，文字退回到 og:description
+            if (rawUrls.isEmpty()) {
+                extractFallbackImages(source, rawUrls);
+                if (text.isEmpty()) {
+                    text = htmlToText(decodeJsEscapes(extractMetaContent(source, "og:description")));
+                }
+            }
+            if (type == PageType.UNKNOWN && !rawUrls.isEmpty()) {
+                type = PageType.PICTURE;
             }
         }
 
@@ -90,7 +112,24 @@ public final class WeChatHtmlParser {
             }
         }
         return new Parsed(title, cleaned, truncateText(text, MAX_TEXT_LENGTH),
-                extractAccountName(source), extractAvatarUrl(source));
+                extractAccountName(source), extractAvatarUrl(source), type);
+    }
+
+    /** 正文区域里是否有实际的富文本内容（而不是空壳/占位 div）。 */
+    private static boolean isRichArticleRegion(String region) {
+        if (region == null || region.trim().isEmpty()) {
+            return false;
+        }
+        String lower = region.toLowerCase(Locale.US);
+        if (lower.contains("<pre") || lower.contains("<h2") || lower.contains("<h3")
+                || lower.contains("<blockquote") || lower.contains("<mp-common-mpaudio")
+                || lower.contains("<mp-common-videosnap") || lower.contains("video_iframe")) {
+            return true;
+        }
+        if (htmlToText(region).length() >= 10) {
+            return true;
+        }
+        return lower.contains("<img") && lower.contains("data-src");
     }
 
     // ---------- 来源账号与头像 ----------
@@ -215,7 +254,7 @@ public final class WeChatHtmlParser {
         return DEFAULT_TITLE;
     }
 
-    private static String extractMetaContent(String html, String property) {
+    public static String extractMetaContent(String html, String property) {
         Matcher meta = Pattern.compile("<meta\\b[^>]*>", Pattern.CASE_INSENSITIVE).matcher(html);
         String lowerProperty = property.toLowerCase(Locale.US);
         while (meta.find()) {
@@ -509,7 +548,7 @@ public final class WeChatHtmlParser {
     // ---------- 普通图文（js_content） ----------
 
     /** 返回 js_content / rich_media_content 正文区域的 HTML 片段；找不到返回 null。 */
-    private static String contentRegion(String html) {
+    public static String contentRegion(String html) {
         int start = indexOfIgnoreCase(html, "id=\"js_content\"");
         int markerLength = "id=\"js_content\"".length();
         if (start < 0) {
@@ -528,6 +567,11 @@ public final class WeChatHtmlParser {
             return null;
         }
         int from = start + markerLength;
+        // 定位到 js_content / rich_media_content 所在开始标签的 '>' 之后，避免把标签剩余属性当正文
+        int tagEnd = html.indexOf('>', from);
+        if (tagEnd > from && tagEnd - from < 800) {
+            from = tagEnd + 1;
+        }
         int stop = Math.min(html.length(), from + 1_500_000);
         for (String stopMarker : new String[]{"id=\"js_tags\"", "id='js_tags'", "class=\"rich_media_tool",
                 "class='rich_media_tool", "id=\"js_pc_qr_code\"", "id='js_pc_qr_code'"}) {
@@ -771,7 +815,7 @@ public final class WeChatHtmlParser {
         return text.replace('\u00a0', ' ').replaceAll("\\s+", " ").trim();
     }
 
-    private static String decodeEntities(String text) {
+    public static String decodeEntities(String text) {
         if (text == null || text.indexOf('&') < 0) {
             return text == null ? "" : text;
         }

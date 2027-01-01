@@ -43,7 +43,9 @@ public class WeChatLinksActivity extends Activity {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService thumbExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService classifyExecutor = Executors.newSingleThreadExecutor();
     private final List<WeChatLinkStore.Link> links = new ArrayList<>();
+    private boolean classifying;
 
     private LruCache<String, Bitmap> thumbCache;
     private RecyclerView listView;
@@ -184,12 +186,57 @@ public class WeChatLinksActivity extends Activity {
     }
 
     private void submitInput() {
+        if (classifying) {
+            return;
+        }
         String raw = linkInput.getText() == null ? "" : linkInput.getText().toString().trim();
-        String url = WeChatUrl.extract(raw);
+        final String url = WeChatUrl.extract(raw);
         if (url == null) {
             showHint(R.string.wechat_links_invalid);
             return;
         }
+        if (CollectedArticleStore.contains(this, url) || CollectedArticleLoader.hasCached(this, url)) {
+            linkInput.setText("");
+            hideKeyboard();
+            CollectedArticleReaderActivity.open(this, url);
+            return;
+        }
+        classifying = true;
+        showHint(R.string.collected_detecting);
+        final Context appContext = getApplicationContext();
+        classifyExecutor.execute(() -> {
+            try {
+                final WeChatLinkClassifier.Result result = WeChatLinkClassifier.classify(url);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    classifying = false;
+                    if (result.type == WeChatHtmlParser.PageType.ARTICLE) {
+                        String title = result.title.trim().isEmpty()
+                                ? getString(R.string.collected_placeholder_title)
+                                : result.title.trim();
+                        CollectedArticleStore.addOrUpdate(appContext, url, title, result.account);
+                        linkInput.setText("");
+                        hideKeyboard();
+                        CollectedArticleReaderActivity.open(this, url);
+                    } else {
+                        addLinkBubble(url);
+                    }
+                });
+            } catch (final Throwable error) {
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    classifying = false;
+                    addLinkBubble(url);
+                });
+            }
+        });
+    }
+
+    private void addLinkBubble(String url) {
         links.clear();
         links.addAll(WeChatLinkStore.add(this, url));
         linkInput.setText("");
@@ -274,6 +321,7 @@ public class WeChatLinksActivity extends Activity {
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
         thumbExecutor.shutdownNow();
+        classifyExecutor.shutdownNow();
         if (thumbCache != null) {
             thumbCache.evictAll();
         }

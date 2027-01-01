@@ -435,6 +435,11 @@ public final class WeChatArticleLoader {
         throw new IOException("重定向次数过多");
     }
 
+    /** 联网获取页面 HTML（供链接类型识别与公众号文章收藏复用）。 */
+    public static String fetchHtml(String url) throws IOException {
+        return httpGetText(url);
+    }
+
     private static String httpGetText(String url) throws IOException {
         HttpURLConnection connection = openConnection(
                 url, "https://mp.weixin.qq.com/",
