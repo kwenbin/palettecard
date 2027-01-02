@@ -1027,6 +1027,8 @@ public final class RichArticleParser {
             return "";
         }
         String decoded = WeChatHtmlParser.decodeEntities(value);
+        // 兼容 &amp;nbsp; 这类二次转义的实体
+        decoded = WeChatHtmlParser.decodeEntities(decoded);
         decoded = decoded.replace('\u00A0', ' ');
         return decoded.replaceAll("\\s+", " ").trim();
     }

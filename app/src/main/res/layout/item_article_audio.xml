@@ -2,9 +2,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginLeft="20dp"
+    android:layout_marginLeft="18dp"
     android:layout_marginTop="6dp"
-    android:layout_marginRight="20dp"
+    android:layout_marginRight="18dp"
     android:layout_marginBottom="6dp"
     android:background="@drawable/bg_card"
     android:elevation="2dp"
@@ -65,4 +65,17 @@
             android:progressBackgroundTint="@color/line"
             android:progressTint="@color/ink_soft" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/audioDownloadButton"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_circle_button"
+        android:clickable="true"
+        android:contentDescription="@string/reader_audio_download_desc"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_download"
+        android:tint="@color/ink_soft" />
 </LinearLayout>

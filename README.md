@@ -5,6 +5,26 @@
 **照片取色、配色方案等都在手机上本地完成；只有“贴图浏览 / 文章收藏”会在你主动打开或粘贴微信链接时联网读取内容并缓存到本机。**
 APK 只申请了 `INTERNET` 权限（仅贴图浏览 / 文章收藏联网使用），不申请相册或存储权限。
 
+## 0.3.9 改动
+
+- **阅读页排版更舒展、正文更紧凑**
+  - 去掉文章正文的“双层左右边距”：内容区不再叠加活动容器的 18dp 与正文的 18–20dp 两层边距，
+    顶栏仍保留 18dp 边距；原版 WebView 与精简原生条目统一为单层 18dp，正文列明显变宽
+  - 正文字号稍微调小、行距略收紧（原版 WebView 通过 `textZoom 94%` 缩放正文与标题，基础字号 16→15px、行高 1.7→1.62；
+    精简阅读正文 16→15sp、列表 15.5→14.5sp、去重调整标题字号并收紧行距），长文阅读更紧凑
+- **代码块新增“复制”按钮（双模式）**
+  - 精简阅读：代码块卡片右上角增加带复制图标的“复制”胶囊按钮（有语言标签时靠右，无标签时同样靠右），
+    点击把原始代码文本写入剪贴板并提示“已复制代码”
+  - 原版排版：离线快照脚本为每个代码块注入“复制”按钮（按钮固定在卡片右上角，不随代码横向滚动；
+    原本为空的 `<pre>` 自动跳过，不会出现空卡片），点击后通过 JS 桥接复制去掉行号后的代码文本并提示“已复制代码”
+- **语音 / 视频支持长按操作与下载按钮（双模式）**
+  - 精简阅读：语音卡片右侧、视频封面右上角增加下载圆形按钮；长按语音 / 视频卡片弹出“语音操作 / 视频操作”对话框
+  - 原版排版：语音卡片右侧、视频卡片右上角同样注入下载按钮（点击不会触发播放）；长按卡片弹出原生操作对话框（长按不会触发播放）
+  - 下载保存到系统 `Download/拾色卡/` 目录（`MediaStore.Downloads`，文件名 `wechat_audio_时间戳.mp3` / `wechat_video_时间戳.mp4`），
+    完成后提示“已保存到 下载/拾色卡”，可在文件管理里找到
+- 顺带修正：解析语音标题时兼容 `&amp;nbsp;` 这类二次转义实体，不再显示字面量 `&nbsp;`
+- 版本号 `0.3.9`（versionCode 16）
+
 ## 0.3.8 改动
 
 - **文章阅读双模式：原版排版 / 精简阅读**
@@ -312,13 +332,13 @@ APK 只申请了 `INTERNET` 权限（仅贴图浏览 / 文章收藏联网使用�
 已编译的 APK：
 
 ```text
-dist/PaletteCard-0.3.8-debug.apk
+dist/PaletteCard-0.3.9-debug.apk
 ```
 
 传到 Android 10+ 手机安装即可（debug 包，安装时可能提示“未知来源”）。也可以：
 
 ```bash
-adb install -r dist/PaletteCard-0.3.8-debug.apk
+adb install -r dist/PaletteCard-0.3.9-debug.apk
 ```
 
 > 当前 APK 使用 Android 默认 debug 签名，适合自用和测试。上架应用商店需要换成
@@ -373,6 +393,7 @@ adb install -r dist/PaletteCard-0.3.8-debug.apk
     右上角放大镜可按标题、账号和正文内容搜索；点气泡进入离线阅读页：默认“原版排版”（离线快照 + 站点与本地样式，
     保留表格、代码块等原始排版），顶栏“精简”可切换到原生块阅读（表格、小图按原尺寸显示、GIF 动图播放），
     顶栏“原版”切回，选择会全局记住；两种模式下语音都可在卡片内离线播放，视频点击进入离线播放页，
+    代码块右上角“复制”按钮可一键复制代码，语音 / 视频卡片带下载按钮、长按可弹出保存对话框（保存到 `Download/拾色卡`），
     图片可点开全屏查看、长按可存入色卡或保存到相册，长按正文可呼出系统选择菜单；
     顶部“原文”用系统默认浏览器打开原页面，刷新按钮可重新联网下载（同时生成离线快照）；长按气泡删除记录和离线缓存；
 11. 在微信里点“在浏览器打开 / 其他应用打开”或分享链接后选择“拾色卡”，
@@ -489,8 +510,10 @@ app/src/main/
     CollectedArticlesActivity.java 文章收藏：聊天式文章列表、链接识别、标题/正文搜索、删除与缓存管理
     CollectedArticleStore.java 文章收藏记录持久化（链接/标题/账号/时间）
     CollectedArticleLoader.java 公众号文章抓取、图片/语音/视频/封面/头像下载、meta.json 与离线摘要
-    RichArticleParser.java  纯 Java 文章富文本解析：js_content 分块（标题/段落/图片/代码/引用/列表/语音/视频/直播）与视频地址提取
-    CollectedArticleReaderActivity.java 文章离线阅读页：按块还原排版、语音播放、图片/视频/原文跳转与刷新
+    RichArticleParser.java  纯 Java 文章富文本解析：js_content 分块（标题/段落/图片/代码/引用/列表/语音/视频/直播/表格）与视频地址提取
+    ArticleSnapshotBuilder.java 生成原版排版离线快照 article.html（改写本地资源、抓取正文样式、注入复制/下载/长按脚本）
+    ArticleMediaActions.java 文章语音 / 视频的保存到下载目录与长按操作弹窗
+    CollectedArticleReaderActivity.java 文章离线阅读页：原版 WebView / 精简原生双模式、按块还原排版、语音播放、代码复制、媒体下载、图片/视频/原文跳转与刷新
     ArticleVideoPlayerActivity.java 文章内离线视频播放页（VideoView 直接播放缓存 mp4）
     SettingsActivity.java   设置页：导出设置（色块形状）、关于
     ExportSettings.java     导出偏好读写 + 圆角比例常量
@@ -531,11 +554,13 @@ app/src/main/
     layout/activity_collected_reader.xml 文章阅读页（顶栏 + 阅读列表 + 加载/错误态）
     layout/item_article_header.xml 文章头图区块（账号头像/名称 + 标题）
     layout/item_article_heading.xml / item_article_text.xml / item_article_quote.xml 标题 / 段落列表 / 引用块
-    layout/item_article_block_image.xml / item_article_code.xml 文章图片块 / 代码块卡片
-    layout/item_article_audio.xml / item_article_video.xml / item_article_live.xml 语音卡片 / 视频封面卡片 / 直播卡片
+    layout/item_article_block_image.xml / item_article_code.xml 文章图片块 / 代码块卡片（含复制按钮）
+    layout/item_article_table.xml  原生表格块（外层横向滚动 + TableLayout）
+    layout/item_article_audio.xml / item_article_video.xml / item_article_live.xml 语音卡片（含下载按钮）/ 视频封面卡片（含下载按钮）/ 直播卡片
     layout/activity_wechat_open.xml 链接识别加载/错误页
     layout/activity_video_player.xml 离线视频播放页
     layout/dialog_image_actions.xml 图片操作弹窗
+    layout/dialog_media_actions.xml 语音 / 视频操作弹窗（保存到下载目录）
     layout/dialog_confirm.xml      确认删除弹窗
     drawable/                      新风格的背景、滑块、线框图标
     drawable-nodpi/sample_illustration.png  样例插画（1440×960）
@@ -556,9 +581,24 @@ docs/screenshots/                 0.3.4 – 0.3.7 界面截图
 
 ## 已验证 / 未验证
 
-已验证（0.3.8，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
+已验证（0.3.9，Android 14 / API 34 模拟器，1080×2400 @ 420dpi）：
 
-- `clean assembleDebug` 成功，生成约 8.4 MB 的 APK；`lintDebug` 通过（0 error，150 warnings，均为资源/布局建议类提示）
+- `clean assembleDebug` 成功，生成约 8.5 MB 的 APK；`lintDebug` 通过（0 error，151 warnings，均为资源/布局建议类提示）
+- 0.3.9 验证（公众号长文与表格型文章实测；为不公开他人内容，标题 / 链接 / 账号与画面不在此列出）：
+  - 边距与字号：原版 WebView 与精简原生正文左边界均从约 36–38dp 收窄为单层约 18dp（截图像素测量约 46–50px @ 420dpi），
+    顶栏仍保留 18dp 边距；正文字号略微缩小（原版 `textZoom 94`，基础字号 15px；精简 15sp、列表 14.5sp），
+    同一长文页面长度明显缩短，标题 / 代码块 / 角标仍清晰可读；表格文章在两种模式下表格随内容区变宽、列宽对齐
+  - 代码块复制：精简原生代码卡片右上角显示“复制”按钮（有/无语言标签均靠右，空 `<pre>` 不生成卡片）；
+    原版 WebView 代码块右上角注入“复制”按钮且固定在卡片角落（不随代码横向滚动），空 `<pre>` 自动跳过；
+    两种模式点击后均提示“已复制代码”，并实际粘贴到文章收藏搜索框验证剪贴板内容为对应代码文本
+  - 语音 / 视频下载：原版与精简两种模式下，语音卡片右侧、视频卡片右上角的下载按钮点击后分别提示“已保存到 下载/拾色卡”，
+    `/sdcard/Download/拾色卡/` 生成 `wechat_audio_*.mp3`、`wechat_video_*.mp4`，文件字节数与缓存源文件一致
+    （实测 197,663 字节 mp3、1,893,930 字节 mp4）；点击下载按钮不会触发语音播放 / 视频播放
+  - 音视频长按：两种模式长按语音 / 视频卡片均弹出“语音操作 / 视频操作”对话框（含“保存到下载/拾色卡”与取消），
+    长按后未触发播放或跳转视频播放页；弹窗内保存同样成功写入下载目录
+  - 原版 JS 桥接回归：音频卡片点击仍可播放/暂停（图标切换为暂停）、视频卡片点击进入离线播放页、
+    图片轻点进入全屏查看器、图片长按弹出图片操作弹窗、语音/视频卡片长按不会弹出 WebView 系统菜单
+  - 顺带验证刷新文章后语音标题不再出现字面量 `&nbsp;`
 - 0.3.8 验证（使用三篇真实公众号文章实测：表格型文章、含小尺寸动图文章、含语音/视频/代码块长文；
   为不公开他人内容，标题 / 链接 / 账号不在此列出）：
   - 离线快照生成：`article.html` + 主样式 `style_001.css`（约 1.56 MB，含 `.rich_media_content` 等正文样式）
@@ -681,7 +721,7 @@ docs/screenshots/                 0.3.4 – 0.3.7 界面截图
   保存/分享变淡并拦截提示，明度阶梯仍可用；接近白色的色块会带一圈极淡描边
 - 导出效果见 `docs/card-preview.jpg`、`docs/scheme-preview.jpg`
 - APK manifest 权限：`android.permission.INTERNET`（仅贴图浏览 / 文章收藏联网）与 AndroidX 自动生成的
-  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.8`（versionCode 15）
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；不申请相册 / 存储权限；版本 `0.3.9`（versionCode 16）
 
 尚未验证：
 
@@ -726,6 +766,11 @@ docs/screenshots/                 0.3.4 – 0.3.7 界面截图
 - 原版排版的还原效果取决于离线快照：需要抓取页面外链的正文主样式（失败时只保留 `local_article.css` 基础样式，
   排版会简化但不会空白）；站点样式类名/结构变更或抓取超时可能影响原版观感，此时可切到“精简阅读”或点刷新重试；
   WebView 的字体、动图帧率与长按选择行为在不同系统 WebView 版本上可能有差异，未在多版本上逐一验证
+- 代码块复制、音视频下载按钮与长按弹窗只在 1080×2400 @420dpi 模拟器上实测；下载统一保存到系统
+  `Download/拾色卡/`（与图片的 `Pictures/拾色卡/` 相册目录分开），不会自动清理已下载文件，也不支持批量导出、
+  下载进度或断点续传；长按检测在 WebView 内用 600ms 计时，极慢滑动或系统手势可能影响触发
+- 0.3.8 及更早版本缓存的文章，语音标题里二次转义的 `&nbsp;` 需要点一次刷新才会去掉；旧缓存的原版快照里
+  不包含 0.3.9 新注入的复制/下载/长按脚本，也需要刷新重新生成快照后才能使用这些按钮
 - 文章内嵌视频只下载一种清晰度（优先 ≥480p 中体积最小的转码流；没有则取最小），不保留多清晰度切换；
   长视频和多段语音会明显增加缓存占用，且下载只在前台阅读页进行，不支持后台/断点续传
 - 文章收藏搜索读取 `meta.json` 的 `plainText`（最多保留 60000 字）做关键字包含匹配，未做分词、高亮或标题排序；

@@ -3,6 +3,8 @@ package com.dsh.palettecard;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -432,7 +434,7 @@ public class CollectedArticleReaderActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
-        settings.setTextZoom(100);
+        settings.setTextZoom(94);
         settings.setDefaultTextEncodingName("utf-8");
         settings.setMediaPlaybackRequiresUserGesture(true);
         readerWebView.setBackgroundColor(getColor(R.color.background));
@@ -626,6 +628,47 @@ public class CollectedArticleReaderActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void copyText(final String text) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || text == null || text.isEmpty()) {
+                    return;
+                }
+                copyToClipboard("code", text, R.string.reader_hint_code_copied);
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadFile(final String fileName) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                File file = localFile(fileName);
+                if (file == null) {
+                    showHint(isAudioName(fileName)
+                            ? R.string.reader_hint_audio_missing : R.string.reader_hint_video_missing);
+                    return;
+                }
+                saveMediaFile(file);
+            });
+        }
+
+        @JavascriptInterface
+        public void longPressFile(final String fileName) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                File file = localFile(fileName);
+                if (file == null) {
+                    showHint(R.string.reader_media_missing);
+                    return;
+                }
+                showMediaActions(file);
+            });
+        }
+
+        @JavascriptInterface
         public void playAudio(final String fileName) {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || currentArticle == null
@@ -687,6 +730,45 @@ public class CollectedArticleReaderActivity extends Activity {
         errorBody.setText(body);
         retryButton.setVisibility(showRetry ? View.VISIBLE : View.GONE);
         showState(STATE_ERROR);
+    }
+
+    private static boolean isAudioName(String fileName) {
+        if (fileName == null) {
+            return false;
+        }
+        String lower = fileName.toLowerCase(Locale.US);
+        return lower.endsWith(".mp3") || lower.endsWith(".m4a")
+                || lower.endsWith(".aac") || lower.endsWith(".wav")
+                || lower.endsWith(".ogg");
+    }
+
+    private void copyToClipboard(String label, String text, int hintRes) {
+        ClipboardManager manager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        manager.setPrimaryClip(ClipData.newPlainText(label, text));
+        showHint(hintRes);
+    }
+
+    private void saveMediaFile(final File file) {
+        if (file == null || !file.isFile()) {
+            showHint(R.string.reader_media_missing);
+            return;
+        }
+        ArticleMediaActions.saveAsync(this, file, message -> {
+            if (!isFinishing() && !isDestroyed()) {
+                showHint(message);
+            }
+        });
+    }
+
+    private void showMediaActions(final File file) {
+        ArticleMediaActions.showDialog(this, file, message -> {
+            if (!isFinishing() && !isDestroyed()) {
+                showHint(message);
+            }
+        });
     }
 
     private void openOriginalInBrowser() {
@@ -1156,7 +1238,7 @@ public class CollectedArticleReaderActivity extends Activity {
             if (holder instanceof HeadingHolder) {
                 HeadingHolder h = (HeadingHolder) holder;
                 h.text.setText(Html.fromHtml(block.text, Html.FROM_HTML_MODE_LEGACY));
-                float size = block.level <= 1 ? 21f : (block.level == 2 ? 18.5f : 16.5f);
+                float size = block.level <= 1 ? 20f : (block.level == 2 ? 17.5f : 15.5f);
                 h.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
                 int color = parseColor(block.color, getColor(R.color.ink));
                 h.text.setTextColor(color);
@@ -1165,13 +1247,13 @@ public class CollectedArticleReaderActivity extends Activity {
                 TextHolder h = (TextHolder) holder;
                 h.text.setText(Html.fromHtml(block.text, Html.FROM_HTML_MODE_LEGACY));
                 if (RichArticleParser.TYPE_LIST.equals(block.type)) {
-                    h.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-                    h.text.setLineSpacing(0, 1.55f);
-                    h.text.setPadding(dp(24), dp(4), dp(20), dp(4));
+                    h.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+                    h.text.setLineSpacing(0, 1.5f);
+                    h.text.setPadding(dp(22), dp(4), dp(18), dp(4));
                 } else {
-                    h.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-                    h.text.setLineSpacing(0, 1.65f);
-                    h.text.setPadding(dp(20), dp(6), dp(20), dp(6));
+                    h.text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+                    h.text.setLineSpacing(0, 1.6f);
+                    h.text.setPadding(dp(18), dp(6), dp(18), dp(6));
                 }
             } else if (holder instanceof QuoteHolder) {
                 QuoteHolder h = (QuoteHolder) holder;
@@ -1185,6 +1267,12 @@ public class CollectedArticleReaderActivity extends Activity {
                     h.lang.setVisibility(View.GONE);
                 }
                 h.text.setText(block.text);
+                final String code = block.text == null ? "" : block.text;
+                h.copyButton.setOnClickListener(view -> {
+                    if (!code.trim().isEmpty()) {
+                        copyToClipboard("code", code, R.string.reader_hint_code_copied);
+                    }
+                });
             } else if (holder instanceof ImageHolder) {
                 final ImageHolder h = (ImageHolder) holder;
                 final File file = localFile(block.file);
@@ -1243,6 +1331,22 @@ public class CollectedArticleReaderActivity extends Activity {
                         toggleAudio(adapterPos, block);
                     }
                 });
+                h.downloadButton.setAlpha(missing ? 0.45f : 1f);
+                h.downloadButton.setOnClickListener(view -> {
+                    if (missing) {
+                        showHint(R.string.reader_hint_audio_missing);
+                    } else {
+                        saveMediaFile(localFile(block.file));
+                    }
+                });
+                h.itemView.setOnLongClickListener(view -> {
+                    if (missing) {
+                        showHint(R.string.reader_hint_audio_missing);
+                    } else {
+                        showMediaActions(localFile(block.file));
+                    }
+                    return true;
+                });
             } else if (holder instanceof VideoHolder) {
                 final VideoHolder h = (VideoHolder) holder;
                 File cover = localFile(block.coverFile);
@@ -1259,6 +1363,23 @@ public class CollectedArticleReaderActivity extends Activity {
                     h.badge.setText(R.string.reader_video_badge);
                 }
                 h.itemView.setOnClickListener(view -> playVideo(block));
+                h.downloadButton.setOnClickListener(view -> {
+                    File file = localFile(block.file);
+                    if (file == null) {
+                        showHint(R.string.reader_hint_video_missing);
+                    } else {
+                        saveMediaFile(file);
+                    }
+                });
+                h.itemView.setOnLongClickListener(view -> {
+                    File file = localFile(block.file);
+                    if (file == null) {
+                        showHint(R.string.reader_hint_video_missing);
+                    } else {
+                        showMediaActions(file);
+                    }
+                    return true;
+                });
             } else if (holder instanceof LiveHolder) {
                 final LiveHolder h = (LiveHolder) holder;
                 h.badge.setText(R.string.reader_live_badge);
@@ -1353,8 +1474,7 @@ public class CollectedArticleReaderActivity extends Activity {
         if (widthPx <= 0) {
             target = ViewGroup.LayoutParams.MATCH_PARENT;
         } else {
-            int contentWidth = getResources().getDisplayMetrics().widthPixels
-                    - dp(36) - dp(40);
+            int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36);
             target = Math.max(dp(12), Math.min(dp(widthPx), contentWidth));
         }
         if (params.width != target) {
@@ -1382,7 +1502,7 @@ public class CollectedArticleReaderActivity extends Activity {
                 maxCols = cols;
             }
         }
-        int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36) - dp(40);
+        int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36);
         int colWidth = Math.max(dp(84), contentWidth / maxCols);
         int borderWidth = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
         int borderColor = parseColor("#E8DDD1", getColor(R.color.background));
@@ -1504,11 +1624,13 @@ public class CollectedArticleReaderActivity extends Activity {
     private static final class CodeHolder extends RecyclerView.ViewHolder {
         final TextView lang;
         final TextView text;
+        final TextView copyButton;
 
         CodeHolder(View itemView) {
             super(itemView);
             lang = itemView.findViewById(R.id.codeLang);
             text = itemView.findViewById(R.id.codeText);
+            copyButton = itemView.findViewById(R.id.codeCopyButton);
         }
     }
 
@@ -1523,6 +1645,7 @@ public class CollectedArticleReaderActivity extends Activity {
 
     private static final class AudioHolder extends RecyclerView.ViewHolder {
         final ImageView playButton;
+        final ImageView downloadButton;
         final TextView title;
         final TextView sub;
         final ProgressBar progress;
@@ -1530,6 +1653,7 @@ public class CollectedArticleReaderActivity extends Activity {
         AudioHolder(View itemView) {
             super(itemView);
             playButton = itemView.findViewById(R.id.audioPlayButton);
+            downloadButton = itemView.findViewById(R.id.audioDownloadButton);
             title = itemView.findViewById(R.id.audioTitle);
             sub = itemView.findViewById(R.id.audioSub);
             progress = itemView.findViewById(R.id.audioProgress);
@@ -1538,11 +1662,13 @@ public class CollectedArticleReaderActivity extends Activity {
 
     private static final class VideoHolder extends RecyclerView.ViewHolder {
         final ImageView cover;
+        final ImageView downloadButton;
         final TextView badge;
 
         VideoHolder(View itemView) {
             super(itemView);
             cover = itemView.findViewById(R.id.videoCover);
+            downloadButton = itemView.findViewById(R.id.videoDownloadButton);
             badge = itemView.findViewById(R.id.videoBadge);
         }
     }

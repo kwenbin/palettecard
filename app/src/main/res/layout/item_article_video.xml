@@ -2,9 +2,9 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="190dp"
-    android:layout_marginLeft="20dp"
+    android:layout_marginLeft="18dp"
     android:layout_marginTop="6dp"
-    android:layout_marginRight="20dp"
+    android:layout_marginRight="18dp"
     android:layout_marginBottom="6dp"
     android:background="@drawable/bg_article_image"
     android:clickable="true"
@@ -44,4 +44,19 @@
         android:text="@string/reader_video_badge"
         android:textColor="@color/on_ink"
         android:textSize="11sp" />
+
+    <ImageView
+        android:id="@+id/videoDownloadButton"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="10dp"
+        android:background="@drawable/bg_circle_button"
+        android:clickable="true"
+        android:contentDescription="@string/reader_video_download_desc"
+        android:elevation="2dp"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_download"
+        android:tint="@color/ink" />
 </FrameLayout>
